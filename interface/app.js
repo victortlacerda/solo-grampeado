@@ -214,7 +214,7 @@ function coletar() {
 // campos que só valem com certa opção (ex.: cordoalha × barra) somem quando não se aplicam
 function condicionais() {
   // em cadeia: um campo some quando o campo de que ele depende tem outro valor OU está escondido
-  // (ex.: 'sem viga' esconde 'viga como apoio' e, com ele, o vão da mola)
+  // (ex.: um campo some quando a opção de que ele depende está escondida)
   for (let passo = 0; passo < 4; passo++) {
     for (const c of ESQ.campos) {
       if (!c.se && !c.se_pos) continue;

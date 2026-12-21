@@ -79,6 +79,7 @@ Linha de comando: `python programa_slide.py --projeto exemplos\exemplo_guia_8m.j
   Spencer e GLE.
 - **PLAXIS**: K0 procedure, sobrecarga e, para cada linha, escavação até meia distância abaixo da linha seguida
   do grampo (embedded beam row) e do trecho de paramento (placa); Safety. [não testado no PLAXIS real]
+- Sem **viga de coroamento** e sem o **método da viga sobre apoio elástico**: o paramento é verificado à punção e à flexão na cabeça de cada grampo.
 - **Deslizamento**, **paramento** (T0 = T_máx·[0,6 + 0,2(S_máx − 1)]) e **deslocamento** (δh/H de LAZARTE et
   al., 2015).
 

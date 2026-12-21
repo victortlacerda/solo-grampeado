@@ -1,5 +1,11 @@
 # HISTÓRICO
 
+## 21/12/2026: nomes padronizados da viga
+
+Pedido: chamar sempre de **método da viga sobre apoio elástico** o cálculo de viga contínua e de **viga de
+coroamento** a viga no topo. Aqui não há nenhum dos dois; a memória e o README passaram a dizer isso com esses
+nomes.
+
 ## 20/12/2026: primeira versão do solo grampeado
 
 Pedido: adaptar um programa de solo grampeado com base nos apps da cortina atirantada e da estabilidade de

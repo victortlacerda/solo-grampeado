@@ -537,6 +537,8 @@ def gerar(p, adot, der, itens, total, analisadas, esc, por_id, figs, motor, past
                "programa. O deslocamento da triagem e do Slide é a estimativa empírica de LAZARTE et al. (2015).",
                "Itens marcados [conferir] dependem de tabelas da NBR 16920-2 e do manual da FHWA que não puderam ser "
                "lidas na íntegra.",
+               "Não há viga de coroamento no topo do paramento, e o cálculo manual não usa o método da viga sobre "
+               "apoio elástico: o paramento é verificado à punção e à flexão na cabeça de cada grampo.",
                "O custo é comparativo (quantidades por metro × preços informados); não substitui o orçamento."]
               + (motor.limitacoes if motor else []))
     doc.referencias(sorted(REFERENCIAS + REF_PROGRAMA.get(programa, []), key=lambda r: r.replace("*", "")))
