@@ -1,0 +1,30 @@
+# HISTÓRICO
+
+## 20/12/2026: primeira versão do solo grampeado
+
+Pedido: adaptar um programa de solo grampeado com base nos apps da cortina atirantada e da estabilidade de
+taludes, com versões para o Slide e o PLAXIS, os três modos de cálculo, memória ABNT com prints e croquis, nada
+de valor arbitrário e rótulos com os nomes do Slide e do PLAXIS. Decisões combinadas: FHWA GEC 7 (LAZARTE et
+al., 2015) com as verificações da NBR 16920-2 do guia do autor; q_s pelo N_SPT (menor entre Ortigão 1997 e
+Ortigão e Sayão 2000) ou pelo ensaio da camada; face vertical ou inclinada, talude acima da crista, camadas
+horizontais e NA único; sem viga de coroamento; PLAXIS 2D; barra CA-50 ou de rosca contínua.
+
+- Estrutura copiada do app estabilidade-taludes (servidor, interface, documento, figuras do Slide e do PLAXIS)
+  e pacote renomeado para `grampo`.
+- `entrada.py`: seções 1 a 13, valores padrão do guia (perfil de três camadas, H = 8 m), derivados com a conta
+  (q_s, t_adm, R_T, R_F, linhas, δh, E do concreto e E equivalente do grampo no PLAXIS).
+- `lem.py`: grampos com força limitada por aderência, tração e cabeça; cunhas planas e Bishop simplificado com
+  os grampos, com e sem grampos. `verificacoes.py`: deslizamento, paramento e deslocamento.
+- `alternativas.py`: arranjos L/H × S × φ × i, Pareto custo × robustez, correção dos reprovados
+  (L·r e S/√r com r = FS_mín/FS).
+- Slide: Soil Nail = `type: 3` nos anchor types do .sli (conferido no aslidew.exe: o FS reage à Plate Capacity e à
+  Bond Strength), Bond Strength por material, leitura de volta de cada valor. Sobrecarga sobre o terreno atrás
+  da crista (corrigido: na face vertical ela começava no pé).
+- Profundidade mínima das superfícies igual a z1 por padrão: no Slide aparecia um círculo de 1 m no topo da face,
+  acima da 1.ª linha, com FS 0,90, que não cruza grampo nenhum (ruptura local, segura pelo paramento).
+- PLAXIS: placa do paramento em trechos, embedded beam row por grampo, uma escavação e uma instalação por linha,
+  Safety; extração do deslocamento do paramento e da força axial nos grampos. [não testado no PLAXIS real]
+- Memória completa e simplificada reescritas para grampos: método, capacidades, superfícies críticas com a força
+  de cada grampo e o modo que governa, deslizamento, paramento, deslocamento, prints do Slide, custo.
+- Conferido com o exemplo de 8 m do guia (cunha 1,57, deslizamento 3,00, T0 86,5 kN) e no Slide real (Bishop
+  com grampos 1,621 × 1,610 à mão; governa GLE não circular 1,525).

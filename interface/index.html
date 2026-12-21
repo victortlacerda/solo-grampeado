@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Solo grampeado</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="/static/estilo.css">
+</head>
+<body>
+<header>
+  <div>
+    <h1 id="titulo">Solo grampeado</h1>
+    <p class="sub">Preencha as entradas de cima para baixo. Cada campo tem a explicação logo abaixo. À direita: croqui
+      em escala que acompanha o que você digita e os valores que o programa calcula sozinho, com a conta.</p>
+  </div>
+  <div class="acoes-topo">
+    <select id="lista-projetos"><option value="">Abrir projeto salvo...</option></select>
+    <button id="bt-arquivo" class="sec" title="Escolher um .json em qualquer pasta (explorador de arquivos)">Abrir arquivo...</button>
+    <input id="arq-projeto" type="file" accept=".json,application/json" hidden>
+    <button id="bt-salvar" class="sec">Salvar projeto</button>
+  </div>
+</header>
+
+<main>
+  <section id="formulario"></section>
+
+  <aside id="painel">
+    <div class="cartao">
+      <h3>Seção da contenção (em escala)</h3>
+      <div id="croqui-corte"></div>
+      <p class="legenda" id="legenda-croqui">Exemplo com os primeiros valores das listas da seção 8.</p>
+    </div>
+    <div class="cartao">
+      <h3>Calculado pelo programa</h3>
+      <div id="erros"></div>
+      <div id="derivados"></div>
+    </div>
+  </aside>
+</main>
+
+<section id="rodar" class="cartao largo">
+  <h2>Calcular</h2>
+  <h3>Modo de cálculo</h3>
+  <div id="modos-calc"></div>
+  <div id="campos-calc"></div>
+  <p id="txt-calc" class="dica"></p>
+  <div id="bloco-plaxis" class="so-plaxis">
+    <label>Senha do servidor de scripts do PLAXIS (não fica salva):
+      <input type="password" id="senha-plaxis" autocomplete="off"></label>
+    <button id="bt-abrir-plaxis" class="sec">Abrir o PLAXIS com o servidor de scripts</button>
+    <span class="dica">Depois de abrir, clique em Continue no aviso de licença do PLAXIS.</span>
+  </div>
+  <div class="botoes">
+    <button id="bt-rodar">Calcular</button>
+  </div>
+  <div id="andamento" hidden>
+    <div id="prog">
+      <div class="linha"><b>Etapa</b><span id="etapa"></span></div>
+      <div class="linha"><b>Arranjo</b><span id="p-alt">—</span></div>
+      <div class="linha"><b>Agora</b><span id="p-detalhe">—</span></div>
+      <div class="barra"><div id="p-barra"></div></div>
+      <div class="tempos">
+        <span><b>Decorrido</b> <span id="tempo">0 s</span></span>
+        <span><b>Média por arranjo</b> <span id="p-media">—</span></span>
+        <span><b>Falta (estimativa)</b> <span id="p-eta">—</span></span>
+        <span><b>Fim previsto</b> <span id="p-fim">—</span></span>
+      </div>
+      <p class="dica" id="p-aviso">Deixe a janela preta do programa aberta. Se ela fechar, rode de novo: os casos já calculados não são refeitos.</p>
+    </div>
+    <pre id="log"></pre>
+  </div>
+  <div id="resultado" hidden></div>
+</section>
+
+<section id="exemplos" class="cartao largo">
+  <h2>Exemplo para baixar</h2>
+  <p class="dica">Projeto de exemplo (escavação de 8 m do guia de dimensionamento, três camadas, sobrecarga de 10 kPa)
+    e os modelos do Slide do arranjo do guia (5 linhas, L = 8 m, S = 1,5 m, φ25 mm, i = 15°), gerados e calculados pelo
+    próprio app.</p>
+  <ul class="ex-lista">
+    <li><a href="/exemplos/exemplo_guia_8m.json" download>Projeto de exemplo do app (.json)</a>
+      <span class="dica">abra com o botão "Abrir arquivo..." no alto da tela</span></li>
+    <li class="ex-slide"><a href="/exemplos/modelos/exemplo_slide_circular.slim" download>Slide: modelo com busca circular (.slim)</a></li>
+    <li class="ex-slide"><a href="/exemplos/modelos/exemplo_slide_nao_circular.slim" download>Slide: modelo com busca não circular (.slim)</a>
+      <span class="dica">já calculados: abra no Slide 6.0 (File &gt; Open) e veja no Interpret</span></li>
+  </ul>
+</section>
+
+<footer>Solo grampeado · <span id="rodape-prog"></span> · os resultados ficam na pasta <code>resultados</code></footer>
+<script src="/static/app.js"></script>
+</body>
+</html>
