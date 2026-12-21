@@ -127,7 +127,7 @@ function modoAtual() {
   const v = ($("#f_modo") || {}).value;
   return Object.keys(ESQ.modos).find((k) => ESQ.modos[k] === v) || "otimizador";
 }
-function nomeProg() { return PROG === "plaxis" ? "PLAXIS 2D" : "Slide"; }
+function nomeProg() { return ({ plaxis: "PLAXIS 2D", slide: "Slide", geo5: "GEO5 2024" })[PROG] || PROG; }
 function escolherModo(k) {
   const s = $("#f_modo");
   s.value = ESQ.modos[k];
@@ -280,7 +280,7 @@ function desenhar() {
     grampos: "Em destaque: os grampos (linhas de z1 a H − z_fundo).",
     paramento: "Em destaque: o paramento de concreto projetado.",
     variar: "O otimizador testa todas as combinações das listas.",
-    manual: "Retângulo tracejado: grelha de centros do cálculo manual (e do Slide).",
+    manual: "Retângulo tracejado: grelha de centros do cálculo manual" + (PROG === "slide" ? " (e do Slide)." : "."),
     contorno: "Retângulo: contorno do modelo (frente, atrás da ponta do grampo mais longo e fundo, em múltiplos de H).",
   };
   $("#legenda-croqui").textContent = (txt[grupoAtivo] || "") +
@@ -497,7 +497,7 @@ async function iniciar() {
   ESQ = await api("/api/esquema");
   PROG = ESQ.programa;
   document.body.classList.add(PROG);
-  const nome = PROG === "plaxis" ? "PLAXIS 2D" : "Slide";
+  const nome = ({ plaxis: "PLAXIS 2D", slide: "Slide", geo5: "GEO5 2024" })[PROG] || PROG;
   $("#titulo").textContent = `Solo grampeado · ${nome}`;
   document.title = `Solo grampeado · ${nome}`;
   $("#rodape-prog").textContent = `programa do ${nome}`;

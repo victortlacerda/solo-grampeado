@@ -112,6 +112,8 @@ def executar(projeto, motor=None, log=print, so_triagem=False, progresso=None, a
     """Roda o projeto inteiro. motor = None (ou so_triagem) faz só a parte manual. Devolve o resumo."""
     t0 = time.time()
     programa = motor.nome if motor else projeto.get("programa", "slide")
+    from . import documento as DOC
+    DOC.PROGRAMA = programa          # nomes do GEO5 na memória (geo5/nomes.py)
     p, erros = E.normalizar(dict(projeto, programa=programa))
     if erros:
         raise ValueError("Entradas com problema:\n- " + "\n- ".join(erros))

@@ -1,5 +1,7 @@
 # solo-grampeado
 
+**GEO5 2024:** também há o programa do GEO5 (`PROGRAMA_GEO5.bat`). Como ele se conecta ao GEO5 (sem API: GEO5 XML + automação da janela em Python) está em [GEO5.md](GEO5.md).
+
 Dois programas para dimensionar uma **contenção em solo grampeado** (grampos de barra de aço em furo com calda
 de cimento e paramento de concreto projetado), um para o **Slide (6.0)** e outro para o **PLAXIS 2D**. Segue o
 padrão dos apps [cortina-atirantada](https://github.com/victortlacerda/cortina-atirantada) e

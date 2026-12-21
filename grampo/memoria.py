@@ -439,7 +439,7 @@ def passo_a_passo(doc, num, titulo, item, p, fs_min, res_prog, figs, pasta, prog
             doc.p("Aviso: " + a)
         fp = figuras_caso(pasta, programa, h, p, log)
         if fp:
-            doc.p(f"Modelo e resultados do caso {h['id']} no {'PLAXIS 2D' if programa == 'plaxis' else 'Slide'}:")
+            doc.p(f"Modelo e resultados do caso {h['id']} no {({'plaxis': 'PLAXIS 2D', 'slide': 'Slide', 'geo5': 'GEO5 2024'}).get(programa, programa)}:")
             for arq, leg, fonte in fp:
                 doc.img(arq, leg, fonte)
     for arq, leg in figs:
