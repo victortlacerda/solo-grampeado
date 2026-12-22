@@ -1,5 +1,14 @@
 # HISTÓRICO
 
+## 22/12/2026: cotas editáveis no croqui
+
+Pedido: digitar as dimensões direto no desenho esquemático, como no GEO5.
+
+- `interface/cotas.js` (sem dependência do resto do app): traços de cota verdes e caixinhas por cima do SVG ligadas
+  aos campos do formulário (`#f_<campo>`), nos dois sentidos; o croqui é redesenhado sem perder o foco.
+- No solo grampeado: H, β, z1, z_fundo, S_v ou n (arranjo único; no otimizador o S_v' só aparece), L e i (arranjo
+  único), q e as cotas de cada tipo de terreno (ω, h, a, b, ω2, h2).
+
 ## 22/12/2026: número de linhas, tipos de terreno e vista 3D
 
 Pedido: poder escolher quantas linhas de grampos, vista 3D como a do GEO5 e as configurações de terreno do GEO5.

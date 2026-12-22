@@ -278,7 +278,8 @@ function desenhar() {
   if (!ESQ) return;
   const p = coletar();
   const ex = exemplo(p);
-  $("#croqui-corte").innerHTML = grampoSVG(p, ex);
+  const cr = grampoSVG(p, ex);
+  Cotas.desenhar($("#croqui-corte"), cr.svg, cr.cotas);
   desenhar3D(p, ex);
   const txt = {
     geometria: "Em destaque: altura H, face, talude acima da crista e a faixa da sobrecarga.",
@@ -314,7 +315,7 @@ function desenhar3D(p, ex) {
 }
 
 function grampoSVG(p, ex) {
-  const H = ex.H, xc = ex.xc;
+  const H = ex.H, xc = ex.xc, cotas = [];
   const kf = num(p.k_frente, 2), kt = num(p.k_tras, 2), kb = num(p.k_fundo, 1.5);
   const xp = Math.max(...ex.grampos.map((g) => g[1][0]), xc);
   const xmin = -kf * H, xmax = xp + kt * H, ymin = -(H + kb * H);
@@ -366,7 +367,7 @@ function grampoSVG(p, ex) {
     const x1 = xc + num(p.q_x1, 0), x2 = Math.min(xc + num(p.q_x2, 0), xmax), cor = grupoAtivo === "geometria" ? REALCE : VERM;
     for (let k = 0; k <= 6; k++) { const xx = x1 + (x2 - x1) * k / 6, yy = yT(xx);
       s += `<line x1="${X(xx)}" y1="${Y(yy) - 16}" x2="${X(xx)}" y2="${Y(yy) - 2}" stroke="${cor}" stroke-width="1.2" marker-end="url(#seta)"/>`; }
-    s += `<text x="${X((x1 + x2) / 2)}" y="${Y(yT((x1 + x2) / 2)) - 19}" text-anchor="middle" fill="${cor}">q = ${br(q, 0)} kPa</text>`;
+    cotas.push({ campo: "q", x: X((x1 + x2) / 2), y: Y(yT((x1 + x2) / 2)) - 26, rot: "q =", un: "kPa" });
   }
   // grelha de centros
   const corR = grupoAtivo === "manual" ? REALCE : "#9467bd";
@@ -375,10 +376,47 @@ function grampoSVG(p, ex) {
   // contorno e cotas
   const corC = grupoAtivo === "contorno" ? REALCE : "#555";
   s += `<polyline points="${[[xmin, -H], [xmin, ymin], [xmax, ymin], [xmax, terreno[terreno.length - 1][1]]].map(([x, y]) => X(x) + "," + Y(y)).join(" ")}" fill="none" stroke="${corC}" stroke-width="${grupoAtivo === "contorno" ? 2 : 0.8}"/>`;
-  s += `<line x1="${X(-0.6)}" y1="${Y(0)}" x2="${X(-0.6)}" y2="${Y(-H)}" stroke="#000" stroke-width="0.6"/>`;
-  s += `<text x="${X(-0.9)}" y="${Y(-H / 2)}" text-anchor="end">H = ${br(H, 1)} m</text>`;
+  // cotas editáveis (cotas.js): caixinhas ligadas aos campos do formulário
+  const unica = p.modo === ESQ.modos.unica, porN = p.linhas_modo === "número de linhas informado";
+  const dir = (campo, x, y, rot, un) => cotas.push({ campo, x, y, rot, un, alinha: "dir" });
+  const xH = X(Math.max(xmin * 0.4, -0.75 * H)), xc1 = X(-0.12 * H - 0.4);
+  s += Cotas.linha(xH, Y(0), xH, Y(-H), [[xH, Y(0), X(xc) - 2, Y(0)]]);
+  dir("H", xH - 4, Y(-H / 2), "H =", "m");
+  const zs = ex.zs, zl = zs[zs.length - 1];
+  s += Cotas.linha(xc1, Y(0), xc1, Y(-zs[0])) + Cotas.linha(xc1, Y(-zl), xc1, Y(-H));
+  dir("z1", xc1 - 4, Y(-zs[0] / 2), "z1", "m");
+  dir("z_fundo", xc1 - 4, Y(-(zl + H) / 2), "z_f", "m");
+  if (zs.length > 1) {
+    s += Cotas.linha(xc1, Y(-zs[0]), xc1, Y(-zs[1]));
+    const ym = Y(-(zs[0] + zs[1]) / 2);
+    if (unica && porN) dir("n_unico", xc1 - 4, ym, "n =", "linhas");
+    else if (unica) dir("Sv_unico", xc1 - 4, ym, "S_v ≤", "m");
+    else cotas.push({ texto: `S_v' = ${br(ex.sv, 2)}`, un: "m", x: xc1 - 4, y: ym, alinha: "dir" });
+  }
+  dir("beta_face", xc1 - 4, Y(-H * 0.6), "β =", "°");
+  if (unica && ex.grampos.length) {
+    const [a, b] = ex.grampos[0], [a2, b2] = ex.grampos[ex.grampos.length - 1];
+    cotas.push({ campo: "L_unico", x: (X(a[0]) + X(b[0])) / 2, y: (Y(a[1]) + Y(b[1])) / 2 - 9, rot: "L =", un: "m" });
+    cotas.push({ campo: "i_unico", x: (X(a2[0]) + X(b2[0])) / 2, y: (Y(a2[1]) + Y(b2[1])) / 2 + 11, rot: "i =", un: "°" });
+  }
+  // terreno atrás da crista: as cotas do tipo escolhido
+  const T = Terrenos.TIPOS, tt = Terrenos.tipoDe(p), t3 = terreno[3], t4 = terreno[4], t5 = terreno[5];
+  const rampa = (a, b, campo) => cotas.push(campo === "omega2"
+    ? { campo, x: (X(a[0]) + X(b[0])) / 2 + 8, y: (Y(a[1]) + Y(b[1])) / 2 + 10, rot: "ω2 =", un: "°", alinha: "esq" }
+    : { campo, x: (X(a[0]) + X(b[0])) / 2 - 6, y: (Y(a[1]) + Y(b[1])) / 2 - 10, rot: "ω =", un: "°", alinha: "dir" });
+  const alt = (x, y0, y1, campo) => { const xx = X(x) + 10; s += Cotas.linha(xx, Y(y0), xx, Y(y1));
+    cotas.push({ campo, x: xx + 4, y: (Y(y0) + Y(y1)) / 2, rot: campo === "h_omega2" ? "h2 =" : "h =", un: "m", alinha: "esq" }); };
+  const hor = (x0, x1, y, campo, rot) => { const yy = Y(y) - 30; s += Cotas.linha(X(x0), yy, X(x1), yy);
+    cotas.push({ campo, x: (X(x0) + X(x1)) / 2, y: yy - 9, rot, un: "m" }); };
+  if (tt === T.INCLINADO) rampa(terreno[2], [xc + 0.25 * H, 0.25 * H * Math.tan(num(p.omega) * Math.PI / 180)], "omega");
+  else if ([T.INCL_HORIZ, T.DESCENDO].includes(tt) && t3) { rampa(terreno[2], t3, "omega"); alt(t3[0], 0, t3[1], "h_omega"); }
+  else if (tt === T.HORIZ_INCL && t4) { hor(xc, t3[0], 0, "terreno_a", "a ="); rampa(t3, t4, "omega"); alt(t4[0], 0, t4[1], "h_omega"); }
+  else if (tt === T.BERMA && t4) {
+    rampa(terreno[2], t3, "omega"); alt(t3[0] - 0.01, 0, t3[1], "h_omega"); hor(t3[0], t4[0], t3[1], "berma_b", "b =");
+    if (t5 && terreno.length > 6) { rampa(t4, t5, "omega2"); alt(t5[0], t4[1], t5[1], "h_omega2"); }
+  }
   s += `<text x="${X((xmin + xmax) / 2)}" y="${Y(ymin) - 4}" text-anchor="middle" font-size="9.5">${ex.n} linhas · L = ${br(ex.L, 2)} m · S_v' = ${br(ex.sv, 2)} m · i = ${br(ex.i, 0)}°</text>`;
-  return s + "</svg>";
+  return { svg: s + "</svg>", cotas };
 }
 
 // ------------------------------------------------------------------ execução
