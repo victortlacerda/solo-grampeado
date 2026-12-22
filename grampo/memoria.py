@@ -187,6 +187,12 @@ def secao_metodo(doc, p):
           "contra o empuxo ativo de Rankine na altura H1 (H mais o talude acima sobre o bloco), com c' e φ' da camada "
           "da base e a coesão desprezada no empuxo (Guia de dimensionamento, eq. 12 a 14; LAZARTE et al., 2015):")
     doc.eq(r"FS_{desl} = \frac{c'_b B + (W + Q + P_a \sin\omega) \tan\phi'_b}{P_a \cos\omega} \qquad P_a = \frac{1}{2}\gamma H_1^2 K_a + q K_a H_1")
+    doc.p("Com terreno não horizontal, ω é a inclinação média do terreno da crista até x = B. Como essa média pode "
+          "subestimar o empuxo de um terreno quebrado (talude que começa depois de B, degrau, berma), o P_a adotado é o "
+          "maior entre o de Rankine e o da maior cunha plana (Coulomb por tentativas, c' = 0) atrás do plano vertical "
+          "x = B, do pé do bloco até o terreno real, com o peso pelas camadas, a sobrecarga sobre a cunha e o empuxo "
+          "inclinado de ω:")
+    doc.eq(r"P_a = \max_\theta \frac{(W_c + Q_c) \sin(\theta - \phi'_b)}{\cos(\theta - \phi'_b - \omega)}")
     doc.h(2, "4.5 Paramento e deslocamento")
     doc.p("Força na cabeça do grampo (Clouterre, em LAZARTE et al., 2015), com T_máx a maior força de grampo na "
           "superfície crítica e S_máx o maior espaçamento, em m; o paramento atende se R_FP/FS e R_FF/FS ≥ T0:")

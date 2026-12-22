@@ -65,19 +65,73 @@ def deslizamento(p, g):
     sob = g.get("sobrecarga")
     Q = sob["q"] * max(0.0, min(B, sob["x2"]) - max(0.0, sob["x1"])) if sob else 0.0
     q_atras = sob["q"] if sob and sob["x2"] > B else 0.0
-    Pa = 0.5 * gmed * H1 ** 2 * Ka + q_atras * Ka * H1
+    Pa_r = 0.5 * gmed * H1 ** 2 * Ka + q_atras * Ka * H1
+    # terreno quebrado: a inclinação média pode subestimar o empuxo; vale o maior entre Rankine e a maior cunha
+    # plana (Coulomb por tentativas) sobre o terreno real atrás de x = B, com o empuxo inclinado de ω
+    cu = cunha_maxima(g, B, yb, base["phi"], om_g, solo)
+    Pa = max(Pa_r, cu["Pa"]) if cu else Pa_r
+    if cu and cu["Pa"] > Pa_r * (1 + 1e-6):
+        ka_txt += (f"; P_a Rankine = {br(Pa_r, 1)} kN/m é menor que o da maior cunha plana sobre o terreno real "
+                   f"(θ = {br(cu['theta'], 1)}°, W = {br(cu['W'], 1)} kN/m, Q = {br(cu['Q'], 1)} kN/m, δ = ω): "
+                   f"P_a = {br(cu['Pa'], 1)} kN/m, que governa")
     Ph = Pa * math.cos(om)
     Pv = Pa * math.sin(om)
     R = base["c"] * B + (W + Q + Pv) * math.tan(phi)
     FS = R / Ph if Ph > 0 else None
+    gov_cunha = bool(cu and cu["Pa"] > Pa_r * (1 + 1e-6))
+    pa_txt = (f"P_a = máx(Rankine; cunha) = {br(Pa, 1)} kN/m" if gov_cunha else
+              f"P_a = ½·γ·H1²·K_a + q·K_a·H1 = ½ · {br(gmed, 2)} · {br(H1, 2)}² · {br(Ka, 3)} + {br(q_atras, 1)} · "
+              f"{br(Ka, 3)} · {br(H1, 2)} = {br(Pa, 1)} kN/m")
     return {"B": B, "H1": H1, "Ka": Ka, "W": W, "Q": Q, "gamma_med": gmed, "Pa": Pa, "Ph": Ph, "Pv": Pv, "R": R,
-            "FS": FS, "camada_base": base["nome"], "c_b": base["c"], "phi_b": base["phi"], "q_atras": q_atras,
+            "FS": FS, "Pa_rankine": Pa_r, "cunha": cu, "governa_cunha": gov_cunha, "camada_base": base["nome"], "c_b": base["c"], "phi_b": base["phi"], "q_atras": q_atras,
             "conta": (f"B = {br(B, 2)} m (projeção do grampo até a ponta); W = {br(W, 1)} kN/m (γ médio "
-                      f"{br(gmed, 2)} kN/m³); Q = {br(Q, 1)} kN/m; {ka_txt}; P_a = ½·γ·H1²·K_a + q·K_a·H1 = ½ · "
-                      f"{br(gmed, 2)} · {br(H1, 2)}² · {br(Ka, 3)} + {br(q_atras, 1)} · {br(Ka, 3)} · {br(H1, 2)} = "
-                      f"{br(Pa, 1)} kN/m; R = c'_b·B + (W + Q + P_a·sen ω)·tan φ'_b = {br(base['c'], 1)} · {br(B, 2)} + "
+                      f"{br(gmed, 2)} kN/m³); Q = {br(Q, 1)} kN/m; {ka_txt}; {pa_txt}; R = c'_b·B + (W + Q + P_a·sen ω)·tan φ'_b = {br(base['c'], 1)} · {br(B, 2)} + "
                       f"({br(W, 1)} + {br(Q, 1)} + {br(Pv, 1)}) · tan {br(base['phi'], 1)}° = {br(R, 1)} kN/m; "
                       f"FS = R / (P_a·cos ω) = {br(R, 1)} / {br(Ph, 1)} = {br(FS, 2)}")}
+
+
+def cunha_maxima(g, B, yb, phi_g, delta_g, solo):
+    """Busca em θ de 1° em 1° e refinamento de 0,1° em volta do máximo (ver _cunha_maxima)."""
+    m = _cunha_maxima(g, B, yb, phi_g, delta_g, solo, [phi_g + k for k in range(1, int(90 - phi_g))])
+    if m:
+        f = _cunha_maxima(g, B, yb, phi_g, delta_g, solo,
+                          [m["theta"] + k / 10 for k in range(-9, 10) if phi_g < m["theta"] + k / 10 < 89.9])
+        m = f if f and f["Pa"] > m["Pa"] else m
+    return m
+
+
+def _cunha_maxima(g, B, yb, phi_g, delta_g, solo, thetas):
+    """Maior empuxo de uma cunha plana (Coulomb por tentativas, c' = 0) atrás do plano vertical x = B, do pé
+    (B; yb) até o terreno real, com o peso pelas camadas, a sobrecarga sobre o terreno da cunha e o empuxo inclinado
+    de δ com a horizontal. Plano a θ da horizontal; equilíbrio de forças: P_a·(cos δ, sen δ) + R·(−sen(θ−φ), cos(θ−φ))
+    = (0, W + Q)."""
+    from shapely.geometry import LineString, Polygon, box
+    xmax = g["contorno"][2]
+    ter = LineString(g["terreno"])
+    phi, d = math.radians(phi_g), math.radians(delta_g)
+    sob = g.get("sobrecarga")
+    melhor = None
+    for th in thetas:
+        t = math.radians(th)
+        L = (xmax - B) / math.cos(t)
+        x2, y2 = B + L * math.cos(t), yb + L * math.sin(t)
+        cr = ter.intersection(LineString([(B, yb), (x2, y2)]))
+        pts = [q for q in getattr(cr, "geoms", [cr]) if not q.is_empty and q.geom_type == "Point" and q.x > B + 1e-6]
+        if pts:
+            xi = min(q.x for q in pts)
+            yi = yb + (xi - B) * math.tan(t)
+            acima = solo.intersection(Polygon([(B, yb), (xi, yi), (xi, 1e3), (B, 1e3)]))   # solo acima do plano
+            Wc = 0.0
+            for i, c in enumerate(g["camadas"]):
+                topo = 1e3 if i == 0 else c["y_topo"]
+                Wc += c["gamma"] * acima.intersection(box(B, c["y_base"], xi, topo)).area
+            Qc = sob["q"] * max(0.0, min(xi, sob["x2"]) - max(B, sob["x1"])) if sob else 0.0
+            a = t - phi
+            # P cos δ − R sen a = 0 ; P sen δ + R cos a = W + Q  →  P = (W + Q)·sen a / cos(a − δ)
+            Pa = (Wc + Qc) * math.sin(a) / math.cos(a - d) if math.cos(a - d) > 1e-9 else 0.0
+            if melhor is None or Pa > melhor["Pa"]:
+                melhor = {"Pa": Pa, "theta": th, "W": Wc, "Q": Qc, "x_topo": xi}
+    return melhor
 
 
 def paramento(p, g, T_max):

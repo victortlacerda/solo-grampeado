@@ -1,5 +1,13 @@
 # HISTÓRICO
 
+## 22/12/2026: empuxo do deslizamento com terreno quebrado
+
+Nos muros apareceu empuxo subestimado com a inclinação equivalente do terreno. Aqui também: com o talude começando
+depois de B (ex.: horizontal por 9 m e talude de 4 m), o Rankine com ω médio até x = B dava 232 kN/m e a maior cunha
+plana sobre o terreno real 347 kN/m (+49 %). Agora P_a = máx(Rankine; maior cunha plana de Coulomb atrás de x = B,
+com camadas, sobrecarga e δ = ω), em `verificacoes.cunha_maxima`. O exemplo do guia não muda (FS 3,00). A
+estabilidade global (cunhas e Bishop) já usava o terreno real.
+
 ## 22/12/2026: cotas editáveis no croqui
 
 Pedido: digitar as dimensões direto no desenho esquemático, como no GEO5.
