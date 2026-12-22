@@ -1,5 +1,22 @@
 # HISTÓRICO
 
+## 22/12/2026: número de linhas, tipos de terreno e vista 3D
+
+Pedido: poder escolher quantas linhas de grampos, vista 3D como a do GEO5 e as configurações de terreno do GEO5.
+
+- Linhas: campo "Como definir as linhas de grampos" (seção 6): pelo espaçamento S_v (como antes) ou pelo número de
+  linhas n (S_v' = (H − z1 − z_fundo)/(n − 1)). No otimizador entram as listas de n e de S_h; a correção (2) vira uma
+  linha a mais. S_v' abaixo de 1,00 m é recusado (GONDIM, 2018).
+- Terreno atrás da crista (`grampo/terreno.py` e `interface/terrenos.js`, sem dependência do resto do app, para os
+  outros apps): horizontal, inclinado sem fim, inclinado e horizontal, horizontal-inclinado-horizontal, dois taludes
+  com berma, descendo e horizontal, poligonal por pontos; escolha por figura na tela. Vale para o cálculo manual, o
+  Slide, o PLAXIS e o deslizamento (ω equivalente da crista até o fundo do bloco). Projetos antigos com ω > 0 abrem
+  como "inclinado e horizontal".
+- Vista 3D: `interface/vista3d.js` (SVG, girar com o mouse) e `grampo/vista3d.py` (figura da memória), com camadas,
+  paramento, cabeças e grampos em 5 colunas fora do plano.
+- Conferido no Slide real: terreno com berma, 6 linhas, sobrecarga começando na berma (geometria e carga certas no
+  modelo).
+
 ## 21/12/2026: nomes padronizados da viga
 
 Pedido: chamar sempre de **método da viga sobre apoio elástico** o cálculo de viga contínua e de **viga de

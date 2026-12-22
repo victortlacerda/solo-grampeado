@@ -23,7 +23,7 @@ from . import memoria as MEM
 
 IGNORAR_NO_HASH = {"nome", "obra", "responsavel", "empresa", "cidade", "obs", "plaxis_senha", "slide_capturar_tela",
                    "plaxis_python", "plaxis_porta", "slide_aslide", "slide_exe", "slide_timeout",
-                   "memoria_tipo", "modo", "L_unico", "Sv_unico", "Sh_unico", "d_unico", "i_unico", "v_LH", "v_S",
+                   "memoria_tipo", "modo", "L_unico", "Sv_unico", "Sh_unico", "d_unico", "i_unico", "v_LH", "v_S", "v_n", "v_Sh", "n_unico", "linhas_modo",
                    "v_d", "v_i", "pareto_max", "n_software", "rodadas"}  # mudam quais arranjos rodam, não o cálculo de cada uma
 RAIZ = Path(__file__).resolve().parents[1]
 

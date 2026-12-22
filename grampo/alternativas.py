@@ -68,12 +68,13 @@ def combinacoes(p, grade):
     for LH in grade["LH"]:
         L = E.L_de(p, LH)
         for S in grade["S"]:
-            for d in grade["d"]:
-                for i in grade["i"]:
-                    k = (L, S, d, i)
-                    if k not in vistas:
-                        vistas.add(k)
-                        out.append({"L": L, "Sv": S, "Sh": S, "d": d, "i": i})
+            for Sh in grade.get("Sh_lista") or [S]:
+                for d in grade["d"]:
+                    for i in grade["i"]:
+                        k = (L, S, Sh, d, i)
+                        if k not in vistas:
+                            vistas.add(k)
+                            out.append({"L": L, "Sv": S, "Sh": Sh, "d": d, "i": i})
     return out
 
 
@@ -155,9 +156,15 @@ def corrigir(p, item, FS, fs_min):
     L2 = max(math.ceil(a["L"] * r / passo - 1e-9) * passo, a["L"] + passo)
     base = {k: a[k] for k in ("L", "Sv", "Sh", "d", "i")}
     out = [avaliar(p, dict(base, L=round(L2, 4)), fs_min)]
-    S2 = max(math.floor(a["Sv"] / math.sqrt(r) / 0.05 + 1e-9) * 0.05, 1.0)
-    if S2 < a["Sv"] - 1e-9:
-        out.append(avaliar(p, dict(base, Sv=round(S2, 3), Sh=round(S2 * a["Sh"] / a["Sv"], 3)), fs_min))
+    if p.get("linhas_modo") == E.LIN_N:     # linhas pelo número: (2) uma linha a mais, mesmo S_h
+        n = len(item["geo"]["linhas"]["z"])
+        vao = p["H"] - p["z1"] - p["z_fundo"]
+        if vao / n >= 1.0 - 1e-9:
+            out.append(avaliar(p, dict(base, Sv=E.Sv_de_n(p, n + 1)), fs_min))
+    else:
+        S2 = max(math.floor(a["Sv"] / math.sqrt(r) / 0.05 + 1e-9) * 0.05, 1.0)
+        if S2 < a["Sv"] - 1e-9:
+            out.append(avaliar(p, dict(base, Sv=round(S2, 3), Sh=round(S2 * a["Sh"] / a["Sv"], 3)), fs_min))
     for x in out:
         x["corrigida_de"] = a["id"]
         x["razao"] = r

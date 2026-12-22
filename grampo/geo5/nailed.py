@@ -20,6 +20,7 @@ import time
 from pathlib import Path
 
 from .. import entrada as E
+from .. import terreno as T
 from . import perfil_xml as PX
 from .driver import ErroGeo5, Geo5
 
@@ -34,8 +35,8 @@ def caso_nailed(p, g, capacidades):
     t_adm, barra, par = capacidades
     H = g["H"]
     avisos = []
-    if p.get("omega", 0) > 0:
-        avisos.append("terreno inclinado acima da crista: o Nailed Slope recebe o terreno horizontal")
+    if T.tipo_de(p) != T.HORIZONTAL:
+        avisos.append(f"terreno atrás da crista ({T.descricao(p)}): o Nailed Slope recebe o terreno horizontal")
     zw = 1e3
     if g.get("nivel_agua"):
         zw = max(-max(y for _, y in g["nivel_agua"]), 0.0)

@@ -48,7 +48,7 @@ function campoMulti(c, valor) {
   const grupo = el("div", { class: "multi" }, ...caixas.map((x) => el("label", { class: "marca" }, x, " " + x.value)),
     outros, oculto);
   grupo.addEventListener("focusin", () => { grupoAtivo = c.g; desenhar(); });
-  return el("div", { class: "campo largo" }, el("label", {}, c.rot), grupo, el("span", { class: "un" }, c.un || ""),
+  return el("div", { class: "campo largo", "data-k": c.k }, el("label", {}, c.rot), grupo, el("span", { class: "un" }, c.un || ""),
     c.aviso ? el("div", { class: "aviso campo-aviso" }, c.aviso) : null,
     c.ajuda ? el("div", { class: "ajuda" }, c.ajuda) : null);
 }
@@ -192,6 +192,7 @@ function montarFormulario(proj) {
     det.addEventListener("toggle", () => { if (det.open) { grupoAtivo = g.id; desenhar(); } });
     f.append(det);
   });
+  Terrenos.seletor($("#f_terreno_tipo"), agendar);
   condicionais();
   mostrarAba(abaAtiva);
 }
@@ -260,9 +261,12 @@ function exemplo(p) {
   const unica = p.modo === ESQ.modos.unica;
   const H = num(p.H, 8), passo = num(p.passo_L, 0.5);
   const L = unica ? num(p.L_unico, 8) : Math.ceil((listaNum(p.v_LH)[0] || 1) * H / passo - 1e-9) * passo;
-  const Sv = unica ? num(p.Sv_unico, 1.5) : listaNum(p.v_S)[0] || 1.5, Sh = unica ? num(p.Sh_unico, 1.5) : Sv;
-  const d = unica ? num(p.d_unico, 25) : listaNum(p.v_d)[0] || 25, i = unica ? num(p.i_unico, 15) : listaNum(p.v_i)[0] || 15;
   const z1 = num(p.z1, 1), zf = num(p.z_fundo, 1), livre = H - z1 - zf;
+  const porN = p.linhas_modo === "número de linhas informado";
+  const nInf = Math.max(2, Math.round(unica ? num(p.n_unico, 5) : listaNum(p.v_n)[0] || 5));
+  const Sv = porN ? Math.ceil(livre / (nInf - 1) * 1e4 - 1e-6) / 1e4 : unica ? num(p.Sv_unico, 1.5) : listaNum(p.v_S)[0] || 1.5;
+  const Sh = unica ? num(p.Sh_unico, 1.5) : porN ? listaNum(p.v_Sh)[0] || 1.5 : Sv;
+  const d = unica ? num(p.d_unico, 25) : listaNum(p.v_d)[0] || 25, i = unica ? num(p.i_unico, 15) : listaNum(p.v_i)[0] || 15;
   const n = livre > 0 ? Math.ceil(livre / Sv - 1e-9) + 1 : 1, sv = n > 1 ? livre / (n - 1) : Sv;
   const zs = Array.from({ length: n }, (_, k) => z1 + k * sv);
   const tb = Math.tan(num(p.beta_face, 0) * Math.PI / 180), xc = H * tb, ia = i * Math.PI / 180;
@@ -275,6 +279,7 @@ function desenhar() {
   const p = coletar();
   const ex = exemplo(p);
   $("#croqui-corte").innerHTML = grampoSVG(p, ex);
+  desenhar3D(p, ex);
   const txt = {
     geometria: "Em destaque: altura H, face, talude acima da crista e a faixa da sobrecarga.",
     agua: "Em destaque: NA (horizontal no fundo da escavação, reta até a crista, horizontal atrás).",
@@ -290,6 +295,24 @@ function desenhar() {
     `: ${ex.n} linhas, L = ${br(ex.L, 2)} m, S_v' = ${br(ex.sv, 2)} m × S_h = ${br(ex.Sh, 2)} m, φ${br(ex.d, 0)} mm, i = ${br(ex.i, 0)}°.`;
 }
 
+// vista 3D do arranjo (vista3d.js): trecho de 5 fileiras de grampos fora do plano
+function desenhar3D(p, ex) {
+  const H = ex.H, xc = ex.xc, xp = Math.max(...ex.grampos.map((g) => g[1][0]), xc);
+  const xmin = -0.6 * H, xmax = xp + 0.4 * H;
+  const terreno = [[xmin, -H], [0, -H], [xc, 0], ...Terrenos.perfil(p, xc, xmax)];
+  const ytopo = Math.max(...terreno.map((q) => q[1]));
+  const fundo = Math.min(-H - 0.25 * H, ...ex.grampos.map((g) => g[1][1] - 0.5));
+  let z = 0;
+  const camadas = ex.cams.map((c, k) => {
+    const e = num(c.espessura, 1), o = { yTopo: k ? -z : ytopo + 1, yBase: k === ex.cams.length - 1 ? fundo : -(z + e),
+      cor: CORES[k % CORES.length] };
+    z += e; return o;
+  });
+  Vista3D.desenhar($("#croqui-3d"), { terreno, fundo, camadas, paramento: [[0, -H], [xc, 0]],
+    elementos: ex.grampos.map((g) => ({ p1: g[0], p2: g[1] })), espacamento: ex.Sh, colunas: 5,
+    cotas: `${ex.n} linhas × 5 colunas mostradas · S_v' = ${br(ex.sv, 2)} m · S_h = ${br(ex.Sh, 2)} m · L = ${br(ex.L, 2)} m` });
+}
+
 function grampoSVG(p, ex) {
   const H = ex.H, xc = ex.xc;
   const kf = num(p.k_frente, 2), kt = num(p.k_tras, 2), kb = num(p.k_fundo, 1.5);
@@ -298,13 +321,8 @@ function grampoSVG(p, ex) {
   const grFull = p.grelha_modo === "personalizada";
   const gx1 = grFull ? num(p.grelha_x1_H, -1.5) * H : -1.5 * H, gx2 = xc + (grFull ? num(p.grelha_x2_H, 1) : 1) * H;
   const gy1 = (grFull ? num(p.grelha_y1_H, 0) : 0) * H, gy2 = (grFull ? num(p.grelha_y2_H, 2) : 2) * H;
-  // terreno: fundo da escavação, face, talude acima (ω) até h_ω, horizontal atrás
-  const om = num(p.omega, 0), ho = num(p.h_omega, 0);
-  const terreno = [[xmin, -H], [0, -H], [xc, 0]];
-  if (om > 0 && ho > 0) {
-    const xo = xc + ho / Math.tan(om * Math.PI / 180);
-    if (xo < xmax) terreno.push([xo, ho], [xmax, ho]); else terreno.push([xmax, (xmax - xc) * Math.tan(om * Math.PI / 180)]);
-  } else terreno.push([xmax, 0]);
+  // terreno: fundo da escavação, face e o tipo escolhido atrás da crista (terrenos.js, par de grampo/terreno.py)
+  const terreno = [[xmin, -H], [0, -H], [xc, 0], ...Terrenos.perfil(p, xc, xmax)];
   const ytopo = Math.max(...terreno.map((q) => q[1]));
   const ymax = Math.max(gy2, ytopo + 0.15 * H) + 0.5;
   const W = 480, esc = W / (xmax - xmin), Hpx = (ymax - ymin) * esc;

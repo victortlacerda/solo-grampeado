@@ -54,11 +54,11 @@ Linha de comando: `python programa_slide.py --projeto exemplos\exemplo_guia_8m.j
 | Seção | Conteúdo |
 |---|---|
 | 1. Identificação | nome, obra, responsável, empresa, cidade, observações |
-| 2. Escavação e sobrecarga | H; inclinação da face β; talude acima da crista (ω e altura); sobrecarga q e sua faixa; arranjo único (modo 2) |
+| 2. Escavação e sobrecarga | H; inclinação da face β; terreno atrás da crista escolhido por figura (horizontal, inclinado, com berma, descendo, poligonal...); sobrecarga q e sua faixa; arranjo único (modo 2) |
 | 3. Camadas | nome, espessura, γ, γsat, c', φ', N_SPT, q_s de ensaio (PLAXIS também tipo, E, ν) |
 | 4. Sondagem | N_SPT por metro (só PLAXIS, para o E) |
 | 5. Água | com/sem NA; profundidade do NA atrás da crista e abaixo do fundo; γw |
-| 6. Grampos | z1, distância ao fundo, barra (f_yk, sacrifício), furo D, método do q_s, FS de arrancamento e de tração, E da calda (PLAXIS) |
+| 6. Grampos | linhas pelo espaçamento S_v ou pelo número n; z1, distância ao fundo, barra (f_yk, sacrifício), furo D, método do q_s, FS de arrancamento e de tração, E da calda (PLAXIS) |
 | 7. Paramento | espessura, f_ck, tela, placa, C_F, FS, γc, agregado (E do concreto, PLAXIS) |
 | 8. Arranjos | listas de L/H, espaçamento S (S_v = S_h), barra e inclinação; passo de L; Pareto; rodadas |
 | 9. Critérios | FS mínimo pela NBR 11682 (Tabela 3) ou informado; FS ao deslizamento; tipo de solo do deslocamento; deslocamento máximo |

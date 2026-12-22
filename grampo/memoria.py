@@ -15,6 +15,7 @@ from pathlib import Path
 
 from . import documento as DOC
 from . import entrada as E
+from . import terreno as T
 from .croquis import forcas_fatias
 
 br = E.br
@@ -336,7 +337,7 @@ def passo_a_passo(doc, num, titulo, item, p, fs_min, res_prog, figs, pasta, prog
     # geometria
     doc.h(2, f"{num}.1 Geometria e posição dos grampos")
     doc.lista([f"H = {br(g['H'])} m; face com β = {br(g['beta'], 1)}° (crista em x = {br(g['xc'], 3)} m)"
-               + (f"; talude acima com ω = {br(p['omega'], 1)}° até {br(p['h_omega'], 2)} m" if p.get("omega") else "") + ".",
+               + "; " + T.descricao(p) + ".",
                "Linhas: " + g["linhas"]["conta"] + ".",
                f"Comprimento L = {br(alt['L'], 2)} m (L/H = {br(alt['L'] / g['H'], 3)}), inclinação i = {br(alt['i'], 1)}°, "
                f"espaçamento horizontal S_h = {br(alt['Sh'], 2)} m, furo D = {br(p['D_furo'], 3)} m, barra φ{alt['d']:g} mm."])

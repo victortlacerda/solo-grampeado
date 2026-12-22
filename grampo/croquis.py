@@ -298,6 +298,10 @@ def figuras_alternativa(p, fs_min, item, res, pasta, prefixo="alt"):
     out.append((secao(p, item, pr, pasta / f"{prefixo}_secao.png", item["descricao"]),
                 "Seção em escala: camadas, sobrecarga, paramento, grampos e superfícies críticas (as forças nos "
                 "grampos são as da superfície crítica do cálculo manual)."))
+    from . import vista3d
+    out.append((vista3d.figura(vista3d.do_caso(item["geo"]), pasta / f"{prefixo}_3d.png"),
+                f"Vista 3D do arranjo: trecho com 5 colunas de grampos fora do plano (S_h = {br(item['alt']['Sh'], 2)} m), "
+                "paramento em cinza com as cabeças e grampos dentro do solo."))
     out.append((grafico_forcas(item, res, pasta / f"{prefixo}_forcas.png"),
                 "Forças nos grampos na superfície crítica e modo de ruptura que governa cada uma."))
     item = dict(item, _p=p)

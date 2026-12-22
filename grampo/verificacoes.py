@@ -8,6 +8,7 @@ from __future__ import annotations
 import math
 
 from . import entrada as E
+from . import terreno as T
 from .entrada import br
 
 
@@ -37,13 +38,17 @@ def deslizamento(p, g):
     yb = -H
     base = _camada_em(g, yb - 1e-6)
     phi = math.radians(base["phi"])
-    om = math.radians(p.get("omega", 0.0))
-    h_tal = (min(B * math.tan(om), p["h_omega"]) if om > 0 else 0.0)
-    H1 = H + h_tal
+    # terreno qualquer (terreno.py): ω equivalente = inclinação média entre a crista e o fundo do bloco (x = B);
+    # descida atrás da crista: ω = 0 e H1 = H (a favor da segurança)
+    om_g, y_B = T.omega_equivalente(p, g["xc"], B, [q for q in g["terreno"] if q[0] > g["xc"] + 1e-9])
+    om_g = min(max(om_g, 0.0), base["phi"] - 0.5)
+    om = math.radians(om_g)
+    H1 = H + max(y_B, 0.0)
     if om > 0:      # Rankine com terreno inclinado: Ka = cos ω (cos ω − √(cos²ω − cos²φ)) / (cos ω + √(...))
         r = math.sqrt(max(math.cos(om) ** 2 - math.cos(phi) ** 2, 0.0))
         Ka = math.cos(om) * (math.cos(om) - r) / (math.cos(om) + r)
-        ka_txt = f"Rankine com ω = {br(p['omega'], 1)}°: K_a = cos ω (cos ω − √(cos²ω − cos²φ')) / (cos ω + √(...)) = {br(Ka, 3)}"
+        ka_txt = (f"Rankine com ω equivalente = {br(om_g, 1)}° (inclinação média do terreno da crista até x = B): "
+                  f"K_a = cos ω (cos ω − √(cos²ω − cos²φ')) / (cos ω + √(...)) = {br(Ka, 3)}")
     else:
         Ka = math.tan(math.pi / 4 - phi / 2) ** 2
         ka_txt = f"K_a = tan²(45° − φ'/2) = tan²(45° − {br(base['phi'], 1)}°/2) = {br(Ka, 3)}"

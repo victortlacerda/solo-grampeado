@@ -2,7 +2,7 @@
 regiões (para o Slide e o PLAXIS) e quantidades para o custo.
 
 Convenções (iguais às de entrada.py): pé da face em (0, −H), crista em (x_c, 0) com x_c = H·tan β, escavação em
-y = −H para x < 0, terreno contido à direita da crista (horizontal, ou subindo com ω até h_ω e depois horizontal).
+y = −H para x < 0, terreno contido à direita da crista conforme o tipo escolhido (terreno.py).
 Camadas horizontais com profundidade z a partir da cota da crista; o talude acima da crista é da camada 1.
 Cada grampo sai da face na profundidade z, com inclinação i abaixo da horizontal: direção (cos i, −sen i).
 """
@@ -11,6 +11,7 @@ from __future__ import annotations
 import math
 
 from . import entrada as E
+from . import terreno as T
 from .entrada import br
 
 
@@ -32,20 +33,8 @@ def caso(p, alt):
     xmin = round(-p["k_frente"] * H, 3)
     xmax = round(x_ponta + p["k_tras"] * H, 3)
     ymin = round(-(H + p["k_fundo"] * H), 3)
-    terreno = [(xmin, -H), (0.0, -H), (round(xc, 6), 0.0)]
-    ytopo = 0.0
-    if p.get("omega", 0) > 0:
-        h = p["h_omega"]
-        xo = xc + h / math.tan(math.radians(p["omega"]))
-        if xo < xmax - 1e-6:
-            terreno += [(round(xo, 6), round(h, 6)), (xmax, round(h, 6))]
-            ytopo = h
-        else:      # o talude acima continua até o contorno
-            yx = (xmax - xc) * math.tan(math.radians(p["omega"]))
-            terreno += [(xmax, round(yx, 6))]
-            ytopo = yx
-    else:
-        terreno.append((xmax, 0.0))
+    terreno = [(xmin, -H), (0.0, -H), (round(xc, 6), 0.0)] + T.perfil(p, xc, xmax)
+    ytopo = max(y for _, y in terreno)
     cams, z = [], 0.0
     for i, cm in enumerate(p["camadas"]):
         cams.append({"chave": f"C{i + 1}", "i": i, "nome": cm["nome"], "y_topo": -z if i else max(ytopo, 0.0),

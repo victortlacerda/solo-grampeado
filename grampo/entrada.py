@@ -18,6 +18,8 @@ from __future__ import annotations
 import copy
 import json
 import math
+
+from . import terreno as T
 from pathlib import Path
 
 GRUPOS = [
@@ -37,7 +39,8 @@ GRUPOS = [
     ("agua", "5. Nível d'água", "Linha freática (Water Table no Slide; Water level no PLAXIS) e peso da água."),
     ("grampos", "6. Grampos",
      "Barra, furo, atrito lateral e posição das linhas. As linhas de grampos são distribuídas igualmente entre a "
-     "1.ª linha e a última, com espaçamento vertical real S_v' ≤ S_v (conta em 'Calculado pelo programa')."),
+     "1.ª linha e a última, pelo espaçamento vertical máximo S_v (S_v' ≤ S_v) ou pelo número de linhas que você "
+     "escolher (conta em 'Calculado pelo programa')."),
     ("paramento", "7. Paramento de concreto projetado",
      "Espessura, concreto, tela e placa da cabeça. Entra na verificação à punção e à flexão (LAZARTE et al., 2015, "
      "cap. 6) e na capacidade da cabeça do grampo (Plate Capacity no Slide)."),
@@ -110,6 +113,8 @@ _HS = {"modelos_solo": ["HS", "MC e HS"]}
 _NBR = {"fs_modo": ["NBR 11682 (Tabela 3)"]}
 _GRELHA = {"grelha_modo": ["personalizada"]}
 _UNICA = {"modo": [UNICA]}
+LIN_SV, LIN_N = "pelo espaçamento vertical S_v", "número de linhas informado"
+_POR_SV, _POR_N = {"linhas_modo": [LIN_SV]}, {"linhas_modo": [LIN_N]}
 
 CAMPOS = [
     # 1. identificação
@@ -136,11 +141,28 @@ CAMPOS = [
     C("beta_face", "geometria", "Inclinação da face com a vertical β", "°", 0.0,
       "0 = face vertical. A face sobe do pé (0; −H) até a crista (H · tan β; 0). Entra também na estimativa de "
       "deslocamento (LAZARTE et al., 2015).", minimo=0.0, maximo=45.0),
-    C("omega", "geometria", "Inclinação do terreno acima da crista ω (0 = horizontal)", "°", 0.0,
-      "Talude acima da crista, subindo a partir da borda da face. 0 = terreno horizontal.", minimo=0.0, maximo=40.0),
-    C("h_omega", "geometria", "Altura do talude acima da crista", "m", 2.0,
-      "Desnível do talude acima da crista; depois dele o terreno fica horizontal. Só com ω > 0.", minimo=0.1,
-      se_pos="omega"),
+    C("terreno_tipo", "geometria", "Terreno atrás da crista", "", T.HORIZONTAL,
+      "Escolha pela figura (passe o mouse para ver o nome). O terreno começa na crista da face; os campos do tipo "
+      "escolhido aparecem logo abaixo e, depois do último trecho, o terreno segue até o contorno do modelo.",
+      "opcao", opcoes=list(T.TIPOS)),
+    C("terreno_a", "geometria", "Distância horizontal da crista até o pé do talude a", "m", 2.0,
+      "Trecho horizontal entre a crista da face e o início do talude.", minimo=0.0, se={"terreno_tipo": T.usa("terreno_a")}),
+    C("omega", "geometria", "Inclinação do talude atrás da crista ω (com a horizontal)", "°", 20.0,
+      "Ângulo do talude com a horizontal. No tipo descendo e horizontal, é a inclinação da descida.",
+      minimo=0.5, maximo=60.0, se={"terreno_tipo": T.usa("omega")}),
+    C("h_omega", "geometria", "Altura do talude h", "m", 2.0,
+      "Desnível do talude (no tipo descendo e horizontal, quanto o terreno desce); depois dele o terreno fica "
+      "horizontal (ou vem a berma).", minimo=0.1, se={"terreno_tipo": T.usa("h_omega")}),
+    C("berma_b", "geometria", "Largura da berma b", "m", 2.0, "Largura horizontal da berma entre os dois taludes.",
+      minimo=0.1, se={"terreno_tipo": T.usa("berma_b")}),
+    C("omega2", "geometria", "Inclinação do segundo talude ω2", "°", 30.0, "Talude acima da berma.", minimo=0.5,
+      maximo=60.0, se={"terreno_tipo": T.usa("omega2")}),
+    C("h_omega2", "geometria", "Altura do segundo talude h2", "m", 2.0, "Desnível do talude acima da berma.",
+      minimo=0.1, se={"terreno_tipo": T.usa("h_omega2")}),
+    C("terreno_pts", "geometria", "Pontos do terreno (distância da crista e cota, em m)", "", "3 0; 7 2; 12 2.5",
+      "Um ponto por par, separados por ponto e vírgula: distância horizontal a partir da crista e cota em relação à "
+      "crista (positiva acima). Ex.: 3 0; 7 2; 12 2,5. Depois do último ponto o terreno fica horizontal.", "txt",
+      se={"terreno_tipo": T.usa("terreno_pts")}),
     C("q", "geometria", "Sobrecarga q (Distributed Load no Slide) (Line load no PLAXIS)", "kPa", 10.0,
       "Carga vertical distribuída no terreno contido (tráfego, edificação leve). Use 0 se não houver.", minimo=0),
     C("q_x1", "geometria", "Início da sobrecarga (distância da crista)", "m", 0.0,
@@ -163,8 +185,17 @@ CAMPOS = [
     # 6. grampos
     C("L_unico", "grampos", "Comprimento do grampo L", "m", 8.0, "Só no modo programa sem otimizador. Todos os grampos com o mesmo L.",
       minimo=1.0, se=_UNICA),
+    C("linhas_modo", "grampos", "Como definir as linhas de grampos", "", LIN_SV,
+      "pelo espaçamento vertical S_v: o programa calcula quantas linhas cabem entre z1 e H − z_fundo com espaçamento "
+      "S_v' ≤ S_v. número de linhas informado: você escolhe quantas linhas quer e o programa as distribui igualmente "
+      "entre z1 e H − z_fundo (S_v' = (H − z1 − z_fundo)/(n − 1)); o espaçamento horizontal S_h é informado à parte.",
+      "opcao", opcoes=[LIN_SV, LIN_N]),
     C("Sv_unico", "grampos", "Espaçamento vertical máximo S_v", "m", 1.5,
-      "Só no modo programa sem otimizador. As linhas ficam igualmente espaçadas com S_v' ≤ S_v.", minimo=0.5, se=_UNICA),
+      "Só no modo programa sem otimizador. As linhas ficam igualmente espaçadas com S_v' ≤ S_v.", minimo=0.5,
+      se=dict(_UNICA, **_POR_SV)),
+    C("n_unico", "grampos", "Número de linhas de grampos n", "", 5,
+      "Só no modo programa sem otimizador. Linhas igualmente espaçadas de z1 até H − z_fundo.", "int", minimo=2,
+      se=dict(_UNICA, **_POR_N)),
     C("Sh_unico", "grampos", "Espaçamento horizontal S_h (Out-of-Plane Spacing no Slide) (Lspacing no PLAXIS)", "m", 1.5,
       "Só no modo programa sem otimizador.", minimo=0.5, se=_UNICA),
     C("d_unico", "grampos", "Diâmetro da barra d", "mm", 25.0, "Só no modo programa sem otimizador.", minimo=10, se=_UNICA),
@@ -221,7 +252,14 @@ CAMPOS = [
       "a 1,2H em furados).", "lista", opcoes=["0.5", "0.6", "0.7", "0.8", "0.9", "1.0", "1.2"], livre=True),
     C("v_S", "variar", "Espaçamento S_v = S_h (malha quadrada)", "m", "1.25, 1.5",
       "Espaçamento vertical máximo e horizontal. Faixa 1,20 a 1,80 m, nunca menor que 1,00 m (GONDIM, 2018).", "lista",
-      opcoes=["1.0", "1.25", "1.5", "1.75", "2.0"], livre=True),
+      opcoes=["1.0", "1.25", "1.5", "1.75", "2.0"], livre=True, se=_POR_SV),
+    C("v_n", "variar", "Número de linhas de grampos n", "", "5, 6",
+      "Com as linhas pelo número (seção 6): cada valor dá um arranjo com n linhas igualmente espaçadas de z1 até "
+      "H − z_fundo (S_v' = (H − z1 − z_fundo)/(n − 1), nunca menor que 1,00 m).", "lista",
+      opcoes=["3", "4", "5", "6", "7", "8"], livre=True, se=_POR_N),
+    C("v_Sh", "variar", "Espaçamento horizontal S_h", "m", "1.25, 1.5",
+      "Com as linhas pelo número (seção 6). Faixa 1,20 a 1,80 m, nunca menor que 1,00 m (GONDIM, 2018).", "lista",
+      opcoes=["1.0", "1.25", "1.5", "1.75", "2.0"], livre=True, se=_POR_N),
     C("v_d", "variar", "Diâmetro da barra d", "mm", "20, 25",
       "Diâmetros nominais da barra (CA-50: NBR 7480).", "lista", opcoes=["16", "20", "25", "32", "40"], livre=True),
     C("v_i", "variar", "Inclinação do grampo abaixo da horizontal i", "°", "15",
@@ -237,7 +275,7 @@ CAMPOS = [
     C("rodadas", "variar", "Rodadas", "", 2,
       "Rodada 1: a seleção da triagem. Rodada 2 em diante: cada reprovado volta corrigido com r = FS_mín / FS: (1) "
       "L · r arredondado no passo de L e (2) espaçamento S / √r (a força dos grampos por metro quadrado de face "
-      "cresce com 1/S²), arredondado para baixo em 0,05 m e nunca abaixo de 1,00 m. Com 1, só a seleção inicial.",
+      "cresce com 1/S²), arredondado para baixo em 0,05 m e nunca abaixo de 1,00 m. Com as linhas pelo número, (2) vira uma linha a mais com o mesmo S_h. Com 1, só a seleção inicial.",
       "int", minimo=1, maximo=5),
     # 9. critérios
     C("fs_modo", "criterios", "FS mínimo da estabilidade global: como definir", "", "NBR 11682 (Tabela 3)",
@@ -471,6 +509,8 @@ def normalizar(p):
     prog = p.get("programa", "ambos")
     base = padrao(prog)
     base.update({k: v for k, v in p.items() if v is not None})
+    if "terreno_tipo" not in p:      # projetos de antes dos tipos de terreno
+        base["terreno_tipo"] = T.tipo_de({"omega": _num(p.get("omega")) or 0})
     if not isinstance(base.get("malha"), str) or base["malha"] not in MALHAS:
         x = _num(base.get("malha")) or 0.05
         base["malha"] = min(MALHAS, key=lambda k: abs(MALHAS[k] - x))
@@ -516,10 +556,23 @@ def normalizar(p):
             erros.append("o fim da sobrecarga deve ficar depois do início")
         if base["z1"] + base["z_fundo"] >= base["H"]:
             erros.append("a 1.ª linha e a distância da última ao fundo não cabem na altura H")
+        erros += T.erros(base)
         if base["d_tela"] >= base["h_par"]:
             erros.append("a altura útil da tela deve ser menor que a espessura do paramento")
-        if base.get("modo") in (OTIM, TRIAGEM) and any(s < 1.0 for s in base["v_S"]):
+        por_n = base.get("linhas_modo") == LIN_N
+        otim = base.get("modo") in (OTIM, TRIAGEM)
+        if otim and any(s < 1.0 for s in (base["v_Sh"] if por_n else base["v_S"])):
             erros.append("espaçamento: a faixa usual nunca é menor que 1,00 m (GONDIM, 2018)")
+        if por_n:
+            ns = [int(round(n)) for n in base["v_n"]] if otim else [int(base["n_unico"])]
+            if otim and any(n < 2 or abs(n - x) > 1e-9 for n, x in zip(ns, base["v_n"])):
+                erros.append("número de linhas: só números inteiros a partir de 2")
+            elif not erros:
+                vao = base["H"] - base["z1"] - base["z_fundo"]
+                for n in ns:
+                    if vao / (n - 1) < 1.0 - 1e-9:
+                        erros.append(f"{n} linhas: S_v' = {br(vao / (n - 1), 2)} m, menor que 1,00 m (GONDIM, 2018); "
+                                     f"com H − z1 − z_fundo = {br(vao)} m cabem no máximo {int(vao // 1.0) + 1} linhas")
     cams = []
     usa_def = prog == "plaxis"
     rot_k = {"gamma": "γ natural", "gamma_sat": "γ saturado (se for igual ao natural, repita o valor)", "c": "c'",
@@ -715,8 +768,9 @@ def derivados(p):
     for dd in sorted(set(gr["d"])):
         b = capacidade_barra(p, dd)
         add(f"RT_{dd:g}", f"Tração admissível da barra φ{dd:g} mm (Tensile Capacity)", b["R_T"], "kN", b["conta"])
-    for S in sorted(set(gr["S"])) if p.get("modo") != UNICA else [None]:
-        Sv, Sh = (S, S) if S else (p["Sv_unico"], p["Sh_unico"])
+    pares = ([(gr["S"][0], p["Sh_unico"])] if p.get("modo") == UNICA else
+             [(S, Sh) for S in gr["S"] for Sh in gr["Sh_lista"]] if "Sh_lista" in gr else [(S, S) for S in gr["S"]])
+    for Sv, Sh in pares:
         lin = linhas(p, Sv)
         add(f"linhas_{Sv:g}", f"Linhas de grampos com S_v = {br(Sv, 2)} m", len(lin["z"]), "",
             lin["conta"])
@@ -783,6 +837,12 @@ def linhas(p, Sv):
                       f"S_v' = {br(vao)} / {n - 1} = {br(s, 3)} m; z = " + "; ".join(br(x, 2) for x in zs) + " m")}
 
 
+def Sv_de_n(p, n):
+    """S_v que dá exatamente n linhas em linhas(): (H − z1 − z_fundo)/(n − 1), arredondado para cima em 0,1 mm."""
+    vao = p["H"] - p["z1"] - p["z_fundo"]
+    return math.ceil(vao / (max(int(n), 2) - 1) * 1e4 - 1e-6) / 1e4
+
+
 def L_de(p, LH):
     passo = p["passo_L"]
     return round(math.ceil(LH * p["H"] / passo - 1e-9) * passo, 4)
@@ -790,7 +850,14 @@ def L_de(p, LH):
 
 def grade(p):
     """Listas a combinar. Modo programa sem otimizador: só o arranjo informado na seção 6."""
+    por_n = p.get("linhas_modo") == LIN_N
     if p.get("modo") == UNICA:
-        return {"L": [p["L_unico"]], "S": [p["Sv_unico"]], "Sh": p["Sh_unico"], "d": [p["d_unico"]], "i": [p["i_unico"]]}
-    return {"LH": sorted(set(p["v_LH"])), "S": sorted(set(p["v_S"])), "d": sorted(set(p["v_d"])),
-            "i": sorted(set(p["v_i"]))}
+        Sv = Sv_de_n(p, p["n_unico"]) if por_n else p["Sv_unico"]
+        return {"L": [p["L_unico"]], "S": [Sv], "Sh": p["Sh_unico"], "d": [p["d_unico"]], "i": [p["i_unico"]]}
+    g = {"LH": sorted(set(p["v_LH"])), "d": sorted(set(p["v_d"])), "i": sorted(set(p["v_i"]))}
+    if por_n:
+        g["S"] = sorted({Sv_de_n(p, n) for n in p["v_n"]}, reverse=True)
+        g["Sh_lista"] = sorted(set(p["v_Sh"]))
+    else:
+        g["S"] = sorted(set(p["v_S"]))
+    return g

@@ -119,3 +119,10 @@ body.geo5 .ex-slide, body.geo5 .ex-plaxis, body.geo5 .ex-nao-geo5, body:not(.geo
 .modos button.ativa { border: 2px solid var(--azul); background: var(--azul-claro); }
 .abas button:disabled { opacity: .45; }
 #campos-calc .campo { max-width: 900px; }
+
+/* tipos de terreno por figura (terrenos.js) */
+.terrenos { display: flex; flex-wrap: wrap; gap: 4px; margin: 4px 0; }
+.terrenos button.terreno { padding: 2px; background: #eee; border: 1px solid #bbb; border-radius: 3px; cursor: pointer; line-height: 0; }
+.terrenos button.terreno.ativa { background: #cfe3ff; border-color: #1566d1; box-shadow: 0 0 0 1px #1566d1; }
+.terreno-nome { font-size: 12px; color: #333; margin-bottom: 2px; }
+#croqui-3d { user-select: none; }
