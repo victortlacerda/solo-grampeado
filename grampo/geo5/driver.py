@@ -139,8 +139,24 @@ class Geo5:
         return [(w.class_name(), w.window_text()) for w in self.app.windows()
                 if w.is_visible() and w.handle != self.main.handle and w.class_name() != "TApplication"]
 
+    def _restaurar(self):
+        """Se o GEO5 foi minimizado (por exemplo, pelo usuário), as teclas se perdem: devolve a janela."""
+        try:
+            import win32con
+            import win32gui
+            for w in self.app.windows(visible_only=False):
+                if w.class_name() == "TApplication" and win32gui.IsIconic(w.handle):
+                    win32gui.ShowWindow(w.handle, win32con.SW_RESTORE)
+                    time.sleep(1)
+            if not self.main.is_visible() or win32gui.IsIconic(self.main.handle):
+                win32gui.ShowWindow(self.main.handle, win32con.SW_RESTORE)
+                time.sleep(1)
+        except Exception:  # noqa: BLE001
+            pass
+
     def _teclas(self, seq, pausa=0.6, espera=15):
         def livre():
+            self._restaurar()
             self._fechar_avisos(msgbox=False)       # 'Restoring files' pode aparecer depois da janela principal
             t0 = time.time()
             while not self.main.is_enabled() and time.time() - t0 < espera:   # quadro modal ainda aberto

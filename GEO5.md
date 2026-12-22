@@ -45,8 +45,10 @@ app (Python) <──lê──── relatorio.txt <──Print document > Save�
      depois *Verification*: o bloco grampeado como muro de gravidade (tombamento e deslizamento);
   5. relatório em texto e o arquivo `.ghr` salvo, como nos outros módulos.
 
-  A capacidade de carga da base (*Bearing cap.*) fica de fora: o GEO5 pede a tensão admissível da fundação, que o
-  app não calcula. Se o Nailed Slope falhar, o resultado do Slope Stability continua valendo e a memória diz o
+  Capacidade de carga da base (*Bearing cap.*): é uma entrada opcional da seção 9, a capacidade de carga última da
+  fundação sob o bloco (R). Com valor, o programa escolhe *Input bearing capacity of foundation soil* e o GEO5
+  compara a tensão na base com R / FS (1,50 na configuração Brasil). Em branco, escolhe *Do not calculate* e a
+  memória diz que a verificação não foi feita. Se o Nailed Slope falhar, o resultado do Slope Stability continua valendo e a memória diz o
   motivo. A memória compara o deslizamento do bloco (app × GEO5) e a força máxima no grampo.
 
 Na face vertical, a análise poligonal de Spencer do Slope Stability às vezes não acha solução: o app avisa e usa a

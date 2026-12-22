@@ -23,7 +23,6 @@ from .. import entrada as E
 from . import perfil_xml as PX
 from .driver import ErroGeo5, Geo5
 
-# a capacidade de carga (Bearing cap.) fica de fora: pede a tensão admissível da fundação, que o app não calcula
 ANALISES = (("internal", "Internal stability", 1), ("verification", "Verification", 2))
 FRAMES = {"geometry": 3, "nail_types": 4, "nails_geometry": 5}      # posição no menu Input (Project = 1)
 
@@ -68,7 +67,7 @@ def caso_nailed(p, g, capacidades):
         # meia distância entre as linhas (o app não modela as juntas) e, na última linha, no fundo da escavação
         he = (zs[k + 1] - gr["z"]) / 2 if k + 1 < len(zs) else (H - gr["z"])
         grampos.append({"nome": gr["nome"], "h": gr["z"], "he": he, "L": gr["L"], "b": alt["Sh"], "tipo": it})
-    return {"H": H, "beta": g["beta"], "xc": g["xc"], "h_par": p["h_par"], "i": alt["i"], "tipos": tipos,
+    return {"R_base": p.get("q_ult_base") or None, "H": H, "beta": g["beta"], "xc": g["xc"], "h_par": p["h_par"], "i": alt["i"], "tipos": tipos,
             "grampos": grampos, "avisos": avisos,
             "perfil": {"nome": "solo grampeado", "camadas": cams, "q": p["q"] if sob else 0.0, "zw": zw,
                        "L": max(H, zw if zw < 1e3 else H), "H": H}}
@@ -253,7 +252,7 @@ def _calcular(ns, nome):
         raise ErroGeo5(f"{nome}: {e}")
 
 
-def analisar(ns, foto=None):
+def analisar(ns, foto=None, cs=None):
     """Internal stability: uma análise por tipo (cunha plana e superfície quebrada, ambas com Optimization of slip
     surface; capacidade dos grampos), cada uma criada pelo botão + de Analysis; depois Verification."""
     _abrir_analise(ns, 1)
@@ -280,6 +279,40 @@ def analisar(ns, foto=None):
     e = _erro_aberto(ns)
     if e:
         raise ErroGeo5(f"Verification: {e}")
+    base(ns, cs.get("R_base") if cs else None)
+
+
+def _radio(janela, inicio):
+    r = [c for c in janela.descendants() if c.is_visible() and c.class_name() == "TEnvRadioButton"
+         and c.window_text().replace("&", "").startswith(inicio)]
+    if not r:
+        raise ErroGeo5(f"Opção '{inicio}' não encontrada")
+    r[0].click()
+    time.sleep(0.5)
+    r[0].set_focus()
+    r[0].send_keystrokes(" ")
+    time.sleep(1)
+
+
+def base(ns, R):
+    """Bearing cap.: com a capacidade última R informada pelo usuário, 'Input bearing capacity of foundation soil'
+    (o GEO5 compara a tensão na base com R / FS da configuração); sem R, 'Do not calculate'."""
+    _abrir_analise(ns, 3)
+    ns._esperar_pronto()
+    if R:
+        _radio(ns.main, "Input bearing capacity")
+        campo = [c for c in ns.main.descendants() if c.is_visible() and c.class_name() == "TEnvTextInputControl"
+                 and c.is_enabled() and c.rectangle().top > 395]
+        campo = sorted(campo, key=lambda c: c.rectangle().top)
+        if not campo:
+            raise ErroGeo5("Bearing cap.: campo R não encontrado")
+        _digitar(campo[0], R)
+    else:
+        _radio(ns.main, "Do not calculate")
+    time.sleep(1)
+    e = _erro_aberto(ns)
+    if e:
+        raise ErroGeo5(f"Bearing cap.: {e}")
 
 
 # ------------------------------------------------------------------ relatório
@@ -340,6 +373,13 @@ def ler_relatorio(txt):
         out["W_bloco"] = _f(m.group(1)) if m else None
         m = re.search(r"Active pressure\t([\d.,]+)\t[^\t]*\t([\d.,]+)", bloco)
         out["P_ativo"] = (_f(m.group(1)), _f(m.group(2))) if m else None
+    if b >= 0:
+        bloco = txt[b:]
+        fs, req = _fs(bloco[bloco.find("Verification of bearing capacity"):])
+        out["base"] = {"sigma": _num(r"Max\. stress at footing bottom\s+σ", bloco),
+                       "Rd": _num(r"Allowable bearing capacity of foundation soil\s+Rd", bloco),
+                       "e": _num(r"Max\. eccentricity of normal force\s+e", bloco), "FS": fs, "FS_req": req,
+                       "ok": "Bearing capacity of foundation soil is SATISFACTORY" in bloco}
     return out
 
 
@@ -359,7 +399,7 @@ def rodar_nailed(cs, dest, pasta_exe, log):
         geometria(ns, cs)
         tipos(ns, cs)
         grampos(ns, cs)
-        analisar(ns)
+        analisar(ns, cs=cs)
         arq = ns.exportar_relatorio(dest / "nailed_slope_relatorio.txt")
         try:
             ns.salvar_como(dest / "nailed_slope.ghr")

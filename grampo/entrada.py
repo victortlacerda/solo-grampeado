@@ -262,6 +262,11 @@ CAMPOS = [
     C("u_max_mm", "criterios", "Deslocamento horizontal máximo da face (|u| no PLAXIS)", "mm", 0.0,
       "No PLAXIS: maior deslocamento dos pontos do paramento na última fase de escavação. 0 = não verificar (o valor "
       "aparece na memória só como informação). Na triagem e no Slide vale a estimativa empírica.", minimo=0),
+    C("q_ult_base", "criterios", "Capacidade de carga última da fundação sob o bloco grampeado (Ultimate bearing "
+      "capacity R no GEO5 Nailed Slope)", "kPa", None,
+      "Opcional. Com valor, o GEO5 Nailed Slope verifica a base do bloco grampeado: tensão na base ≤ R / FS, com o FS "
+      "de capacidade de carga da configuração Brasil (1,50). Informe a capacidade última (o GEO5 aplica o FS). Em "
+      "branco, essa verificação não é feita.", prog="geo5", minimo=0),
     # 10. manual
     C("fatias", "manual", "Número de fatias (Slices no Slide)", "", 25,
       "Fatias de cada superfície, no cálculo manual e no Slide.", "int", minimo=10, maximo=200),
@@ -475,6 +480,9 @@ def normalizar(p):
         try:
             if c["tipo"] in ("num", "int"):
                 x = _num(v)
+                if x is None and c["padrao"] is None:      # campo opcional: em branco = não informado
+                    base[c["k"]] = None
+                    continue
                 if x is None:
                     if visivel_campo(c, base) and c["prog"] in ("ambos", base.get("programa")):
                         erros.append(f"{c['rot']}: campo vazio (informe um valor)")

@@ -187,8 +187,10 @@ class MotorGeo5:
             ["Nailed Slope: grampos", "um tipo por combinação de Rt, Tp e Rf (Tp = menor t_adm das camadas atravessadas); "
              "junta do paramento a meia distância entre linhas (exigência do programa) e, na última linha, no fundo",
              "seção 6"],
-            ["Nailed Slope: capacidade de carga da base", "não calculada (pede a tensão admissível da fundação, que o "
-             "app não calcula)", ""],
+            ["Nailed Slope: capacidade de carga da base", (f"Input bearing capacity: R = {br(p['q_ult_base'], 0)} kPa "
+             "(capacidade última informada na seção 9; o GEO5 compara a tensão na base com R / FS)")
+             if p.get("q_ult_base") else "não verificada (capacidade última da fundação não informada na seção 9)",
+             "seção 9"],
         ]
 
     def rodar(self, item, p, der, pasta, log):
@@ -258,7 +260,11 @@ class MotorGeo5:
             g = G.caso(p, alt)
             cs = NL.caso_nailed(p, g, V.capacidades(p, alt))
             self.progresso(f"{item['alt']['id']}: Nailed Slope (estabilidade interna e bloco como muro)")
-            r = NL.rodar_nailed(cs, dest, self.pasta_exe, log)
+            try:
+                r = NL.rodar_nailed(cs, dest, self.pasta_exe, log)
+            except NL.ErroGeo5 as e:          # mensagem passageira do GEO5 ao digitar a tabela: uma nova tentativa
+                log(f"    Nailed Slope: {e}; tentando de novo")
+                r = NL.rodar_nailed(cs, dest, self.pasta_exe, log)
             r.update(status="OK" if r.get("interna") or r.get("deslizamento") else "FALHOU", dados=cs)
         except Exception as e:  # noqa: BLE001
             r = {"status": "FALHOU", "erro": f"{type(e).__name__}: {e}", "traceback": traceback.format_exc()[-3000:]}
@@ -296,6 +302,16 @@ class MotorGeo5:
                 out.append(["Força máxima no grampo: cálculo manual (superfície crítica) × GEO5 Nailed Slope",
                             f"{br(bm['T_max'], 1)} × {br(gm['T'], 1)} kN", "o GEO5 usa o empuxo ativo reduzido; o "
                             "app usa a força mobilizada na superfície crítica", "conferência"])
+        bs = r.get("base") or {}
+        if p.get("q_ult_base") and bs.get("sigma") is not None:
+            out.append(["GEO5 Nailed Slope: capacidade de carga da base do bloco",
+                        f"σ = {br(bs['sigma'], 1)} kPa; R informado = {br(p['q_ult_base'], 0)} kPa"
+                        + (f"; FS = {br(bs['FS'], 2)}" if bs.get("FS") is not None else ""),
+                        f"≥ {br(bs['FS_req'], 2)} (GEO5)" if bs.get("FS_req") else "",
+                        "ok" if bs.get("ok") else "não atende"])
+        elif not p.get("q_ult_base"):
+            out.append(["GEO5 Nailed Slope: capacidade de carga da base do bloco", "não verificada",
+                        "capacidade última da fundação não informada (seção 9)", ""])
         tb = r.get("tombamento") or {}
         if tb.get("FS"):
             out.append(["GEO5 Nailed Slope: bloco grampeado como muro, tombamento",
