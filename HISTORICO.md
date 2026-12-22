@@ -1,5 +1,12 @@
 # HISTÓRICO
 
+## 22/12/2026: sobrecarga vertical no Slide em terreno inclinado
+
+O ângulo da Distributed Load do Slide é medido a partir do trecho: com 270° num trecho inclinado a carga ficava
+normal ao talude (achado no Slide real pela cortina em balanço). Agora cada trecho vai com 270° + inclinação do
+trecho, e a carga fica vertical. No teste com berma, o trecho de 25° antes da berma estava com a carga normal ao
+talude; em terreno horizontal nada muda.
+
 ## 22/12/2026: empuxo do deslizamento com terreno quebrado
 
 Nos muros apareceu empuxo subestimado com a inclinação equivalente do terreno. Aqui também: com o talude começando

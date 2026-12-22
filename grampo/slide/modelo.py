@@ -9,6 +9,8 @@ validado no Slide). Cálculo pelo aslidew.exe (calcular_lote.py). Cada valor gra
 """
 from __future__ import annotations
 
+import math
+
 import importlib.util
 import re
 import sys
@@ -97,8 +99,13 @@ def _cargas(caso):
     ter = caso["terreno"]
     xs = [sob["x1"]] + sorted(x for x, _ in ter if sob["x1"] + 1e-9 < x < sob["x2"] - 1e-9) + [sob["x2"]]
     yt = lambda x: G.y_topo(ter, x)
-    forcas = [{"tipo": 0, "x1": a, "y1": round(yt(a), 6), "x2": b, "y2": round(yt(b), 6), "ang": 270.0, "q": sob["q"]}
-              for a, b in zip(xs, xs[1:])]
+    # o ângulo da Distributed Load do Slide é medido a partir do trecho (270° = normal ao trecho); para a carga ficar
+    # vertical num trecho inclinado de β, vale 270° + β (conferido no Slide real pela cortina em balanço, 22/12/2026)
+    forcas = []
+    for a, b in zip(xs, xs[1:]):
+        ya, yb = round(yt(a), 6), round(yt(b), 6)
+        forcas.append({"tipo": 0, "x1": a, "y1": ya, "x2": b, "y2": yb, "q": sob["q"],
+                       "ang": round((270.0 + math.degrees(math.atan2(yb - ya, b - a))) % 360, 6)})
     return forcas, [{"ini": 0, "fim": len(forcas) - 1, "q": sob["q"]}]
 
 

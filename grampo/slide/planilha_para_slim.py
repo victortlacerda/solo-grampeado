@@ -561,8 +561,10 @@ def montar_cargas(cargas, terreno):
         cortes = [xa] + [x for x, _ in terreno if xa + EPS < x < xb - EPS] + [xb]
         inicio = len(forcas)
         for x0, x1 in zip(cortes, cortes[1:]):
-            forcas.append({"tipo": 0, "x1": x0, "y1": y_no_terreno(terreno, x0), "x2": x1,
-                           "y2": y_no_terreno(terreno, x1), "ang": 270.0, "q": c["q"]})
+            ya, yb = y_no_terreno(terreno, x0), y_no_terreno(terreno, x1)
+            # ângulo medido a partir do trecho no Slide: vertical = 270° + inclinação do trecho
+            ang_v = round((270.0 + math.degrees(math.atan2(yb - ya, x1 - x0))) % 360, 6)
+            forcas.append({"tipo": 0, "x1": x0, "y1": ya, "x2": x1, "y2": yb, "ang": ang_v, "q": c["q"]})
         if len(cortes) > 2:
             avisos.append(f"{rot}: atravessa {len(cortes) - 2} quebra(s) do terreno e foi dividida em trechos; "
                           "confira no Slide2")
