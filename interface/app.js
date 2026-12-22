@@ -49,6 +49,7 @@ function campoMulti(c, valor) {
     outros, oculto);
   grupo.addEventListener("focusin", () => { grupoAtivo = c.g; desenhar(); });
   return el("div", { class: "campo largo" }, el("label", {}, c.rot), grupo, el("span", { class: "un" }, c.un || ""),
+    c.aviso ? el("div", { class: "aviso campo-aviso" }, c.aviso) : null,
     c.ajuda ? el("div", { class: "ajuda" }, c.ajuda) : null);
 }
 
@@ -68,6 +69,7 @@ function campoHTML(c, valor) {
   const largo = ["txt", "lista"].includes(c.tipo) && String(valor ?? "").length > 18;
   return el("div", { class: "campo" + (largo ? " largo" : ""), "data-k": c.k },
     el("label", { for: "f_" + c.k }, c.rot), inp, el("span", { class: "un" }, c.un || ""),
+    c.aviso ? el("div", { class: "aviso campo-aviso" }, c.aviso) : null,
     c.ajuda ? el("div", { class: "ajuda" }, c.ajuda) : null);
 }
 

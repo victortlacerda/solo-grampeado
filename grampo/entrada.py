@@ -87,12 +87,12 @@ MEM_COMPLETA, MEM_SIMPLES, MEM_AS_DUAS = "completa", "simplificada", "as duas"
 
 
 def C(k, g, rot, un, padrao, ajuda, tipo="num", prog="ambos", opcoes=None, minimo=None, maximo=None, livre=False,
-      se=None, rotulos=None, se_pos=None):
+      se=None, rotulos=None, se_pos=None, aviso=None):
     """tipo 'lista' com opcoes: caixas de marcar na interface; livre=True aceita também valores digitados.
     se={campo: [valores]}: o campo só aparece (e só vai para a memória) quando o outro campo tem um desses valores."""
     return {"k": k, "g": g, "rot": rot, "un": un, "padrao": padrao, "ajuda": ajuda, "tipo": tipo, "prog": prog,
             "opcoes": opcoes, "min": minimo, "max": maximo, "livre": livre, "se": se, "rotulos": rotulos,
-            "se_pos": se_pos}
+            "se_pos": se_pos, "aviso": aviso}
 
 
 def visivel(c, p, _prof=0):
@@ -266,7 +266,9 @@ CAMPOS = [
       "capacity R no GEO5 Nailed Slope)", "kPa", None,
       "Opcional. Com valor, o GEO5 Nailed Slope verifica a base do bloco grampeado: tensão na base ≤ R / FS, com o FS "
       "de capacidade de carga da configuração Brasil (1,50). Informe a capacidade última (o GEO5 aplica o FS). Em "
-      "branco, essa verificação não é feita.", prog="geo5", minimo=0),
+      "branco, essa verificação não é feita.", prog="geo5", minimo=0,
+      aviso="Atenção ao preencher: o campo pede a capacidade de carga última (R), e não a tensão admissível. O GEO5 "
+            "já aplica o FS de 1,50, e com a admissível o FS entraria duas vezes."),
     # 10. manual
     C("fatias", "manual", "Número de fatias (Slices no Slide)", "", 25,
       "Fatias de cada superfície, no cálculo manual e no Slide.", "int", minimo=10, maximo=200),

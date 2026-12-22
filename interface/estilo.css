@@ -22,6 +22,7 @@ main { display: grid; grid-template-columns: minmax(520px, 1fr) minmax(520px, 1.
   border-bottom: 1px dashed #eef1f5; }
 .campo label { font-weight: 500; }
 .campo .un { color: var(--cinza); font-size: 12.5px; }
+.campo .campo-aviso { grid-column: 1 / -1; font-size: 13px; font-weight: 600; margin: 2px 0; }
 .campo .ajuda { grid-column: 1 / -1; color: var(--cinza); font-size: 12.5px; margin-top: -2px; }
 .campo input, .campo select { width: 100%; }
 .campo.largo { grid-template-columns: 1fr 340px 90px; }
