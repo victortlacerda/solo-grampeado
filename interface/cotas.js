@@ -27,7 +27,7 @@
       cam.className = "cotas-camada";
       div.style.position = "relative";
       div.append(cam);
-    } else div.append(cam);                // continua por cima do SVG novo
+    }    // não mover a camada no DOM: mover tira o foco da caixa em edição (desenhar() já põe o SVG antes dela)
     const vb = svg.viewBox.baseVal, r = svg.getBoundingClientRect(), rd = div.getBoundingClientRect();
     const ex = r.width / vb.width, ey = r.height / vb.height;
     const vistas = new Set();
@@ -45,7 +45,7 @@
           inp.addEventListener("input", () => {
             inp.style.width = (Math.max(2, inp.value.length) + 0.6) + "ch";
             const f = document.getElementById("f_" + c.campo);
-            if (f) { f.value = inp.value; f.dispatchEvent(new Event("input")); }
+            if (f) { f.value = inp.value; f.dispatchEvent(new Event("input", { bubbles: true })); }
           });
           inp.addEventListener("focus", () => inp.select());
           caixa.append(inp);
