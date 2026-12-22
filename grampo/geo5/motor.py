@@ -1,7 +1,7 @@
 """Motor GEO5 2024 do solo grampeado: para cada arranjo escolhido, roda o GEO5 Slope Stability com os grampos
 (Nails) e normaliza o resultado (fluxo.py).
 
-O modelo é o mesmo do Slide do app (face, camadas, NA, sobrecarga e contorno). Cada linha de grampos entra como
+O modelo é o mesmo do app (face, camadas, NA, sobrecarga e contorno). Cada linha de grampos entra como
 Nail do GEO5, da cabeça na face, com o comprimento e a inclinação do arranjo, espaçamento S_h e as resistências do
 app: Rt = R_T da barra, Tp = t_adm (aderência por metro; o GEO5 aceita um valor por grampo: a menor t_adm das camadas
 que o grampo atravessa) e Rf = R_F do paramento. Duas análises de Spencer com a otimização do GEO5:
@@ -24,6 +24,7 @@ from pathlib import Path
 from .. import entrada as E
 from .. import geometria as G
 from .. import verificacoes as V
+from . import nailed as NL
 from . import talude as TL
 from .driver import PASTA_PADRAO, Geo5
 
@@ -141,7 +142,7 @@ class MotorGeo5:
                   "escavação.",
                   "GEO5 Nails: um único Tp por grampo (o app usa a menor t_adm das camadas que ele atravessa).",
                   "GEO5 Slope Stability: a otimização parte de uma superfície; com várias camadas fracas o mínimo "
-                  "global pode estar longe dela (compare com o cálculo manual e o Slide).",
+                  "global pode estar longe dela (compare com o cálculo manual).",
                   "GEO5: sem API; o programa gera o GEO5 XML e opera a janela do GEO5 (não mexa no GEO5 enquanto roda)."]
 
     def __init__(self):
@@ -178,7 +179,16 @@ class MotorGeo5:
             ["Água", "GWT na mesma linha do NA do app (o GEO5 usa o seu γw)" if p["na_modo"] == "com NA" else
              "sem NA", "seção 5"],
             ["Sobrecarga", f"Strip, permanente, {br(p['q'], 0)} kPa" if p["q"] > 0 else "nenhuma", "seção 2"],
-            ["Contorno", "o mesmo do Slide do app", "seção 13"],
+            ["Contorno", "o mesmo do modelo do app", "seção 13"],
+            ["GEO5 Nailed Slope", "mesmo arranjo, levado pelo Sheeting Check (Copy data / Paste data into new "
+             "project): estabilidade interna (cunha plana e superfície quebrada, com Optimization of slip surface), "
+             "capacidade dos grampos e o bloco grampeado verificado como muro (tombamento e deslizamento)",
+             "seções 6 e 8"],
+            ["Nailed Slope: grampos", "um tipo por combinação de Rt, Tp e Rf (Tp = menor t_adm das camadas atravessadas); "
+             "junta do paramento a meia distância entre linhas (exigência do programa) e, na última linha, no fundo",
+             "seção 6"],
+            ["Nailed Slope: capacidade de carga da base", "não calculada (pede a tensão admissível da fundação, que o "
+             "app não calcula)", ""],
         ]
 
     def rodar(self, item, p, der, pasta, log):
@@ -208,6 +218,10 @@ class MotorGeo5:
             if res["status"] != "OK":
                 log("    " + res["erro"][:300])
                 return [None]
+        if "nailed" not in res:
+            res["nailed"] = self._nailed(item, p, dest, log)
+            (dest / "resultados.json").write_text(json.dumps(res, ensure_ascii=False, indent=1, default=str),
+                                                  encoding="utf-8")
         an = [a for a in res["analises"] if a.get("FS")]
         g = min(an, key=lambda a: a["FS"])
         m = res["modelo"]
@@ -230,4 +244,72 @@ class MotorGeo5:
             dif = (bm["FS"] - g["FS"]) / g["FS"] * 100
             n["linhas_memoria"].append(["Cálculo manual com grampos × GEO5 (Spencer)", f"{br(bm['FS'], 3)} × {br(g['FS'], 3)}",
                                         f"diferença {br(dif, 1)} %", "conferência"])
+        n["linhas_memoria"] += self._linhas_nailed(res.get("nailed") or {}, bm, p)
         return [n]
+
+    def _nailed(self, item, p, dest, log):
+        """GEO5 Nailed Slope com o mesmo arranjo: estabilidade interna e o bloco grampeado como muro. Não é
+        obrigatório: se falhar, o resultado do Slope Stability continua valendo e a memória diz o motivo."""
+        if not (Path(self.pasta_exe) / "NailedSlope_5_EN.exe").exists():
+            return {"status": "sem programa", "erro": "NailedSlope_5_EN.exe não está na pasta do GEO5"}
+        alt = {k: item["alt"][k] for k in ("L", "Sv", "Sh", "d", "i")}
+        t0 = time.time()
+        try:
+            g = G.caso(p, alt)
+            cs = NL.caso_nailed(p, g, V.capacidades(p, alt))
+            self.progresso(f"{item['alt']['id']}: Nailed Slope (estabilidade interna e bloco como muro)")
+            r = NL.rodar_nailed(cs, dest, self.pasta_exe, log)
+            r.update(status="OK" if r.get("interna") or r.get("deslizamento") else "FALHOU", dados=cs)
+        except Exception as e:  # noqa: BLE001
+            r = {"status": "FALHOU", "erro": f"{type(e).__name__}: {e}", "traceback": traceback.format_exc()[-3000:]}
+        log(f"    {item['alt']['id']}: Nailed Slope {r['status']} em {time.time() - t0:.0f} s")
+        return r
+
+    @staticmethod
+    def _linhas_nailed(r, bm, p):
+        if not r:
+            return []
+        if r.get("status") != "OK":
+            return [["GEO5 Nailed Slope", "não rodou", (r.get("erro") or "")[:160], ""]]
+        out = []
+        for a in (r.get("dados") or {}).get("avisos", []):
+            out.append(["GEO5 Nailed Slope: simplificação", a, "", ""])
+        it = r.get("interna") or {}
+        if it.get("FS"):
+            out.append(["GEO5 Nailed Slope: estabilidade interna (cunha plana otimizada)",
+                        f"FS = {br(it['FS'], 2)} (cunha a {br(it['angulo'], 1)}°, origem a {br(it['z_origem'], 2)} m)",
+                        f"≥ {br(it['FS_req'], 2)} (GEO5)", "ok" if it.get("ok") else "não atende"])
+        qb = r.get("quebrada")
+        if qb:
+            out.append(["GEO5 Nailed Slope: estabilidade interna (superfície quebrada otimizada)",
+                        f"FS = {br(qb['FS'], 2)}" if qb.get("FS") else "o GEO5 não achou a superfície",
+                        f"≥ {br(qb['FS_req'], 2)} (GEO5)" if qb.get("FS") else "", ("ok" if qb.get("ok") else
+                        "não atende") if qb.get("FS") else ""])
+        gr = r.get("grampos") or {}
+        if gr.get("linhas"):
+            gm = max(gr["linhas"], key=lambda x: x["T"] / x["R"] if x["R"] else 0)
+            out.append(["GEO5 Nailed Slope: capacidade dos grampos (empuxo ativo × k_n = "
+                        f"{br(gr['kn'], 2)})", f"grampo {gm['n']}: T = {br(gm['T'], 1)} kN ≤ R = {br(gm['R'], 1)} kN "
+                        f"({br(100 * gr['uso_max'], 0)} %)", "R = mín(Rt; Tp·l), pelo GEO5",
+                        "ok" if gr.get("ok") else "não atende"])
+            if (bm or {}).get("T_max"):
+                out.append(["Força máxima no grampo: cálculo manual (superfície crítica) × GEO5 Nailed Slope",
+                            f"{br(bm['T_max'], 1)} × {br(gm['T'], 1)} kN", "o GEO5 usa o empuxo ativo reduzido; o "
+                            "app usa a força mobilizada na superfície crítica", "conferência"])
+        tb = r.get("tombamento") or {}
+        if tb.get("FS"):
+            out.append(["GEO5 Nailed Slope: bloco grampeado como muro, tombamento",
+                        f"FS = {br(tb['FS'], 2)} (M_res {br(tb['M_res'], 0)} / M_tomb {br(tb['M_tomb'], 0)} kN·m/m)",
+                        f"≥ {br(tb['FS_req'], 2)} (GEO5)", "ok" if tb.get("ok") else "não atende"])
+        ds = r.get("deslizamento") or {}
+        if ds.get("FS"):
+            out.append(["GEO5 Nailed Slope: bloco grampeado como muro, deslizamento",
+                        f"FS = {br(ds['FS'], 2)} (H_res {br(ds['H_res'], 1)} / H_at {br(ds['H_at'], 1)} kN/m)",
+                        f"≥ {br(p['FS_deslizamento'], 2)} (app)", "ok" if ds["FS"] >= p["FS_deslizamento"] else "não atende"])
+            da = (bm or {}).get("deslizamento") or {}
+            if da.get("FS"):
+                out.append(["Deslizamento do bloco: cálculo do app × GEO5 Nailed Slope",
+                            f"{br(da['FS'], 2)} × {br(ds['FS'], 2)}",
+                            "o app usa Rankine sem atrito no tardoz; o GEO5 usa Coulomb (configuração Brasil), "
+                            "com componente vertical do empuxo", "conferência"])
+        return out

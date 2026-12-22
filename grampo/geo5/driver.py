@@ -24,6 +24,7 @@ MODULOS = {   # nome no app -> executável e extensão nativa do GEO5
     "sheeting_design": ("SheetingDesign_5_EN.exe", ".gp1"),
     "slope_stability": ("SlopeStability_5_EN.exe", ".gst"),
     "nailed_slope": ("NailedSlope_5_EN.exe", ".ghr"),
+    "earth_pressures": ("EarthPressures_5_EN.exe", ".gtl"),
 }
 
 
@@ -79,7 +80,9 @@ class Geo5:
             self.main.maximize()
         except Exception:  # noqa: BLE001
             pass
-        time.sleep(1)
+        for _ in range(4):                   # 'Restoring files' às vezes chega depois da janela principal
+            time.sleep(1)
+            self._fechar_avisos(msgbox=False)
         self.log(f"GEO5 aberto: {self.exe.name} (processo {self.proc.pid})")
         return self
 
@@ -132,10 +135,28 @@ class Geo5:
         return False
 
     # ------------------------------------------------------------------ teclado e diálogos
-    def _teclas(self, seq, pausa=0.6):
+    def _modais(self):
+        return [(w.class_name(), w.window_text()) for w in self.app.windows()
+                if w.is_visible() and w.handle != self.main.handle and w.class_name() != "TApplication"]
+
+    def _teclas(self, seq, pausa=0.6, espera=15):
+        def livre():
+            self._fechar_avisos(msgbox=False)       # 'Restoring files' pode aparecer depois da janela principal
+            t0 = time.time()
+            while not self.main.is_enabled() and time.time() - t0 < espera:   # quadro modal ainda aberto
+                time.sleep(0.5)
+            if not self.main.is_enabled():
+                raise ErroGeo5(f"Janela do GEO5 bloqueada por outro quadro: {self._modais()}")
+        livre()
         self.main.set_focus()
         time.sleep(0.3)
-        for s in seq:
+        for k, s in enumerate(seq):
+            if k:
+                try:
+                    self.main.verify_enabled()
+                except Exception:  # noqa: BLE001
+                    self.log(f"  (GEO5 ocupado antes da tecla {s}: {self._modais()})")
+                    livre()
             self.main.type_keys(s, set_foreground=True)
             time.sleep(pausa)
 
@@ -201,7 +222,7 @@ class Geo5:
                               or c.parent().parent().control_id() == 1148), None)
         if campo is None:
             raise ErroGeo5(f"Não achei o campo do nome do arquivo no diálogo do Windows: {vistos}")
-        campo.set_edit_text(str(caminho))
+        campo.set_edit_text(str(Path(caminho).resolve()))   # o diálogo do Windows não aceita "/"
         time.sleep(0.3)
         ok = [c for c in dlg.descendants() if c.class_name() == "Button" and c.control_id() == 1]
         ok[0].click()
@@ -218,12 +239,32 @@ class Geo5:
                 break
             time.sleep(0.5)
 
+    def _menu(self, seq, abriu, tentativas=3, espera=6):
+        """Manda a sequência de teclas do menu e espera abriu() ficar verdadeiro. Se o Windows não deu o foco ao
+        GEO5 (o usuário estava digitando em outra janela), a tecla se perde: fecha o que abriu (Esc) e tenta de novo."""
+        from pywinauto.keyboard import send_keys
+        for k in range(tentativas):
+            self._teclas(seq)
+            t0 = time.time()
+            while time.time() - t0 < espera:
+                if abriu():
+                    return True
+                time.sleep(0.3)
+            self.log(f"  (o menu não respondeu; tentativa {k + 2})")
+            try:
+                self.main.type_keys("{ESC}{ESC}", set_foreground=True)
+            except Exception:  # noqa: BLE001
+                send_keys("{ESC}")
+            time.sleep(1)
+        return False
+
     # ------------------------------------------------------------------ operações
     def importar_xml(self, xml):
         xml = Path(xml).resolve()
         self.log(f"Importando {xml.name} (File > Import > GEO5 XML file into data)")
         # File > Import > "GEO5 XML file into data": único item no Sheeting Check, último no Slope Stability
-        self._teclas(["%f", "i"] + IMPORTAR_XML.get(self.modulo, ["{ENTER}"]))
+        self._menu(["%f", "i"] + IMPORTAR_XML.get(self.modulo, ["{ENTER}"]),
+                   lambda: self._visivel("#32770") is not None or self._visivel("TEnvOpenDialogForm") is not None)
         self._dialogo_arquivo(xml)
         time.sleep(2)
         q = self.app.window(class_name="TMsgBox", visible_only=True)
@@ -278,15 +319,28 @@ class Geo5:
     def copiar_dados(self):
         """Edit > Copy data: o GEO5 guarda os dados do projeto para colar em outro módulo (o Sheeting Design não
         importa XML; o caminho é importar no Sheeting Check, copiar e colar no Sheeting Design)."""
-        self._teclas(["%e", "{DOWN}", "{DOWN}", "{DOWN}", "{ENTER}"])
+        if not self._menu(["%e"], self._popup_aberto):
+            raise ErroGeo5("O menu Edit não abriu (Copy data)")
+        self.main.type_keys("{DOWN}{DOWN}{DOWN}{ENTER}", set_foreground=True)
         time.sleep(2)
         self._esperar_pronto()
 
+    def _popup_aberto(self):
+        """Algum menu suspenso (#32768) do GEO5 está aberto."""
+        import win32gui
+        import win32process
+        achou = []
+        win32gui.EnumWindows(lambda h, _: achou.append(h) if (
+            win32gui.GetClassName(h) == "#32768" and win32gui.IsWindowVisible(h)
+            and win32process.GetWindowThreadProcessId(h)[1] == self.app.process) else None, None)
+        return bool(achou)
+
     def colar_dados_novo(self, timeout=30):
         """Edit > Paste data into new project, com todos os itens marcados (OK no quadro "Data to paste")."""
-        self._teclas(["%e", "{DOWN}", "{DOWN}", "{DOWN}", "{DOWN}", "{ENTER}"])
+        if not self._menu(["%e", "{DOWN}", "{DOWN}", "{DOWN}", "{DOWN}", "{ENTER}"],
+                          lambda: self._visivel("TGeoDlgClipboardPaste") is not None):
+            raise ErroGeo5("O quadro Data to paste não abriu (Edit > Paste data into new project)")
         dlg = self.app.window(class_name="TGeoDlgClipboardPaste")
-        dlg.wait("visible", timeout=timeout)
         for c in dlg.descendants():
             if c.window_text().replace("&", "") == "OK":
                 c.click()
@@ -363,7 +417,9 @@ class Geo5:
         if txt.exists():
             txt.unlink()
         self.log("Montando o relatório (File > Print document)...")
-        self._teclas(["%f", "{UP}", "{UP}", "{UP}", "{ENTER}"])   # Print document: 3º de baixo para cima
+        if not self._menu(["%f"], self._popup_aberto):
+            raise ErroGeo5("O menu File não abriu (Print document)")
+        self.main.type_keys("{UP}{UP}{UP}{ENTER}", set_foreground=True)   # Print document: 3º de baixo para cima
         dv = self.app.window(class_name="TFrmDocViewer")
         dv.wait("visible", timeout=timeout)
         t0 = time.time()
@@ -398,7 +454,9 @@ class Geo5:
     def salvar_como(self, arquivo):
         """Salva no formato nativo do GEO5 (File > Save as), para o usuário abrir depois com dois cliques."""
         arquivo = Path(arquivo).resolve()
-        self._teclas(["%f", "{DOWN}", "{DOWN}", "{DOWN}", "{DOWN}", "{ENTER}"])   # Save as: 4º item do File
+        if not self._menu(["%f"], self._popup_aberto):
+            raise ErroGeo5("O menu File não abriu (Save as)")
+        self.main.type_keys("{DOWN}{DOWN}{DOWN}{DOWN}{ENTER}", set_foreground=True)   # Save as: 4º item do File
         self._dialogo_arquivo(arquivo)
         return arquivo
 
