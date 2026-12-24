@@ -2,7 +2,7 @@
 
 ## Conferir
 
-- [ ] PLAXIS 2D real: rodar `exemplos\exemplo_guia_8m.json` e conferir placa em trechos, interface, embedded beam
+- [x] PLAXIS 2D real (2024.2): `exemplos\exemplo_guia_8m.json` rodado em 24/12/2026, FS 1,582 (manual 1,572), u_max 26 mm
       row (Connection na cabeça, T_skin linear), desativação das faixas e a unidade da força axial lida (o
       programa multiplica o N do Output por S_h).
 - [ ] Tabela 3 da NBR 11682 e tabelas de FS da NBR 16920-2: conferir os valores padrão em `grampo/entrada.py`.

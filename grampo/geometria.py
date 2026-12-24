@@ -144,7 +144,9 @@ def regioes(g, cortes_y=(), incluir_escavado=False):
     xmin, ymin, xmax, ymax = g["contorno"]
     solo = Polygon([(xmin, ymin)] + g["terreno"] + [(xmax, ymin)])
     if incluir_escavado:       # terreno antes da escavação: cota da crista (e o talude acima) dos dois lados
-        ter0 = [(xmin, 0.0)] + [q for q in g["terreno"] if q[0] >= g["xc"] - 1e-9]
+        # o pé da escavação (xc, −H) também tem x = xc: fica fora, senão a linha iria de (xmin, 0) ao pé
+        yc = y_topo(g["terreno"], g["xc"])
+        ter0 = [(xmin, yc), (g["xc"], yc)] + [q for q in g["terreno"] if q[0] > g["xc"] + 1e-9]
         dom = Polygon([(xmin, ymin)] + ter0 + [(xmax, ymin)])
     else:
         dom = solo

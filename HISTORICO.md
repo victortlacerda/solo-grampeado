@@ -1,5 +1,20 @@
 # HISTÓRICO
 
+## 24/12/2026: primeira rodada no PLAXIS 2D real (2024.2)
+
+Exemplo do guia (8 m, 5 linhas, L = 8 m, φ25, 1,5 × 1,5 m): FS do PLAXIS (Safety, Mohr-Coulomb) 1,582 contra 1,572
+do cálculo manual (cunha plana), aprovado; deslocamento horizontal máximo 26 mm e recalque 14 mm. Até chegar lá,
+três correções:
+
+- `geometria.regioes` com o terreno antes da escavação: o pé (xc, −H) também tem x = xc e entrava na linha do
+  terreno original, que ia de (xmin, 0) ao pé. As faixas de escavação saíam inclinadas e deixavam um vazio junto ao
+  paramento; a fase da sobrecarga desabava (LogInfo 103). Agora a linha original é horizontal na cota da crista.
+- Fases: escavar a faixa numa fase e instalar os grampos na seguinte deixava o corte livre de 1,75 m, que desaba no
+  PLAXIS com c' = 5 kPa, φ' = 25° e q = 10 kPa (altura crítica de Rankine ≈ 0,7 m; LogInfo 101). Agora cada fase
+  escava a faixa e ativa o concreto projetado, a interface e os grampos dela (8 fases no exemplo).
+- `motor.abrir`: o mplot3d é importado antes de entrar o site-packages do Python do PLAXIS, que tem outro
+  matplotlib e quebrava a vista 3D da memória.
+
 ## 22/12/2026: sobrecarga vertical no Slide em terreno inclinado
 
 O ângulo da Distributed Load do Slide é medido a partir do trecho: com 270° num trecho inclinado a carga ficava

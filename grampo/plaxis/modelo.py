@@ -250,20 +250,21 @@ class GrampoPlaxis:
             f = nova(f, f"F{n:02d}_sobrecarga")
             n += 1
             ativar(log, g, self.carga, f, "sobrecarga")
+        # cada etapa numa fase só: escava a faixa e instala o concreto projetado e os grampos dela. Com o corte
+        # livre numa fase à parte, a faixa sem contenção desaba no PLAXIS quando a altura passa da crítica do solo
+        # (ex.: c' = 5 kPa, φ' = 25°, q = 10 kPa: ≈ 0,7 m), e o modelo não chega à geometria final
         for k, et in enumerate(caso["etapas"]):
-            f = nova(f, f"F{n:02d}_escavacao_{abs(et['cota']):.2f}m", reset=(n == 1 or (k == 0 and self.carga is not None)))
+            rot = "_".join(et["grampos"]) or "paramento"
+            f = nova(f, f"F{n:02d}_escavacao_{abs(et['cota']):.2f}m_{rot}",
+                     reset=(n == 1 or (k == 0 and self.carga is not None)))
             n += 1
             for s_ in self.solos_esc.get(k, []):
                 desativar(log, g, s_, f, f"cluster de escavação {k + 1}")
-            if et["grampos"] or k == len(caso["etapas"]) - 1:
-                fg = nova(f, f"F{n:02d}_grampo_{'_'.join(et['grampos']) or 'paramento'}")
-                n += 1
-                ativar(log, g, self.placas[k], fg, f"paramento trecho {k + 1}")
-                if k in self.interfaces:
-                    opcional(log, "ativar interface", lambda i=self.interfaces[k], fg=fg: ativar(log, g, i, fg))
-                for nome in et["grampos"]:
-                    ativar(log, g, self.grampos[nome], fg, f"grampo {nome}")
-                f = fg
+            ativar(log, g, self.placas[k], f, f"paramento trecho {k + 1}")
+            if k in self.interfaces:
+                opcional(log, "ativar interface", lambda i=self.interfaces[k], f=f: ativar(log, g, i, f))
+            for nome in et["grampos"]:
+                ativar(log, g, self.grampos[nome], f, f"grampo {nome}")
         fs = nova(f, f"F{n:02d}_safety", reset=True)
         definir(log, fs, "DeformCalcType", "Safety", ("CalculationType",))
         opcional(log, "passos safety", lambda: fs.Deform.setproperties("MaxSteps", self.max_passos))

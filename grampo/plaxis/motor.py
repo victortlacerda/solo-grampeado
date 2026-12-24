@@ -37,8 +37,8 @@ class MotorPlaxis:
     limitacoes = ["PLAXIS: drenado, poropressão freática (sem fluxo); o NA da geometria final vale em todas as fases.",
                   "PLAXIS: a embedded beam row tem uma aderência só por grampo (T_skin = aderência total / L, a média "
                   "das camadas que o grampo cruza) e não rompe à tração: a força axial é comparada com R_T.",
-                  "PLAXIS: [não testado] no PLAXIS real para o solo grampeado (comandos herdados do app da cortina; ver "
-                  "modelo_info.json de cada caso para as grafias que funcionaram)."]
+                  "PLAXIS: cada fase escava uma faixa e já ativa o concreto projetado e os grampos dela; a "
+                  "estabilidade da faixa escavada antes da instalação (corte livre) não é verificada pelo PLAXIS."]
 
     def __init__(self):
         self.con = None
@@ -47,6 +47,9 @@ class MotorPlaxis:
     def abrir(self, p, log):
         pasta = p.get("plaxis_python")
         if pasta and Path(pasta).exists() and pasta not in sys.path:
+            # mpl_toolkits é pacote de namespace: importado depois, o mplot3d viria do matplotlib da distribuição do
+            # PLAXIS (outra versão) e quebraria a vista 3D da memória
+            import mpl_toolkits.mplot3d  # noqa: F401
             sys.path.append(pasta)
         from .api import conectar
         self.senha = ler_senha(p)
