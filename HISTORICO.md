@@ -90,3 +90,5 @@ horizontais e NA único; sem viga de coroamento; PLAXIS 2D; barra CA-50 ou de ro
   de cada grampo e o modo que governa, deslizamento, paramento, deslocamento, prints do Slide, custo.
 - Conferido com o exemplo de 8 m do guia (cunha 1,57, deslizamento 3,00, T0 86,5 kN) e no Slide real (Bishop
   com grampos 1,621 × 1,610 à mão; governa GLE não circular 1,525).
+
+- 25/12/2026: sondagem SPT importada de planilha .xlsx, com botão para baixar a planilha padrão (planilha_ensaios.py, o mesmo arquivo dos apps de CPT). Teste: testes/teste_planilha_ensaios.py.
